@@ -1,0 +1,167 @@
+{
+  "section": "Section2",
+  "vectors": {
+    "V5-02": {
+      "claim": "a memo is stealthAddress, an empty ephemeralPubKey and the view tag, and memos start at counter 1",
+      "given": {
+        "k_pairwise": "d8e180fff65cb2c76e9d0c63b542927e53623ed101b479c3d25f5a2e9e171de0",
+        "spending_pk": "03baf7689c0a3558fb604589036a8d1e4b685d909f6e0e2c6018a14049ae64ec26",
+        "inputs_are": "V5-12's channel key and V5-10's spending_pk"
+      },
+      "expect": {
+        "memos": [
+          {
+            "counter": 1,
+            "stealthAddress": "d8da099cb0113f356e21b639892353e944d5173a",
+            "ephemeralPubKey": "",
+            "metadata": "c8"
+          },
+          {
+            "counter": 2,
+            "stealthAddress": "9965f37a01c871f620f27e55cd17969815d97c2d",
+            "ephemeralPubKey": "",
+            "metadata": "95"
+          },
+          {
+            "counter": 3,
+            "stealthAddress": "f412ef441cd151f2a103618350edb39e76ca2304",
+            "ephemeralPubKey": "",
+            "metadata": "32"
+          }
+        ],
+        "payload_bytes": 1
+      },
+      "wrong": {
+        "memo_at_counter_0": {
+          "stealthAddress": "4df03ec21700e9186bb687f2aefc514ba68ac3f2",
+          "metadata": "8d"
+        },
+        "counter_on_the_wire": "c800000000000000000000000000000001",
+        "note": "starting memos at counter 0, which no scanner tries: a key that came from a payment already has that payment, and counter 0 is never a memo. Or publishing the counter, which tells every observer each payment's index and a channel's age"
+      }
+    },
+    "V5-03": {
+      "claim": "stealth_pk = spending_pk + H(ss_i)*G and stealth_sk = (spending_sk + H(ss_i)) mod n, and the two are one key pair",
+      "given": {
+        "ss_1": "2bd6df09e08c918174c6bc74c14efc3f617257a5e86b0a633cb877452b58d3dc",
+        "ss_1_from": "V5-01",
+        "spending_sk": "5151515151515151515151515151515151515151515151515151515151515151",
+        "spending_pk": "03baf7689c0a3558fb604589036a8d1e4b685d909f6e0e2c6018a14049ae64ec26",
+        "spending_sk_near_n": "fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364140"
+      },
+      "expect": {
+        "H_ss_1": "ea41ecb5eb45a835eda8e653bb5184b6e89c81041cd5269ac19b07aac73efd90",
+        "stealth_pk": "02ab1cf5dda8a083d8e1780174010cd814bdafb4c9385780f92f4fecd1e0030d81",
+        "stealth_sk": "3b933e073c96f9873efa37a50ca2d6097f3ef56ebeddd7b05319fa6f485a0da0",
+        "address": "d8da099cb0113f356e21b639892353e944d5173a",
+        "near_n": {
+          "stealth_pk": "02a3a0c51d870e8f02994714bbc8cab1270a94155dc158592f2ca9845c53566ad1",
+          "stealth_sk": "ea41ecb5eb45a835eda8e653bb5184b6e89c81041cd5269ac19b07aac73efd8f"
+        }
+      },
+      "wrong": {
+        "multiplicative_stealth_pk": "02d4682bdeb914912269ffb9c6262554c287ea8f4b51f17f7a2401a12732b32b1c",
+        "k_pairwise_as_ss": "020840a117648f16032a7dcb6a90bcccfd1223d322b00ddfec0097dda7cdfb1391",
+        "near_n_reduced_mod_2_256": "ea41ecb5eb45a835eda8e653bb5184b5a34b5deacc1dc6d6816d663797753ed0",
+        "note": "the tweak is additive, as in ERC-5564; hashing the channel key itself instead of ss_1 gives one address for the whole channel; and with spending_sk = n - 1 the sum passes n, so reducing it mod 2^256 gives the key of a different address"
+      }
+    },
+    "V5-04": {
+      "claim": "address = keccak256(uncompressed(stealth_pk) without its 0x04 prefix)[12..32]",
+      "given": {
+        "stealth_pk_compressed": "02ab1cf5dda8a083d8e1780174010cd814bdafb4c9385780f92f4fecd1e0030d81",
+        "stealth_pk_uncompressed": "04ab1cf5dda8a083d8e1780174010cd814bdafb4c9385780f92f4fecd1e0030d814f4f2bca3509e56ba45f7cf7debfd9e7c5c6972de67520cb6efde3ea5ae3212c",
+        "stealth_pk_from": {
+          "row": "V5-03",
+          "spending_pk": "03baf7689c0a3558fb604589036a8d1e4b685d909f6e0e2c6018a14049ae64ec26",
+          "ss_1": "2bd6df09e08c918174c6bc74c14efc3f617257a5e86b0a633cb877452b58d3dc"
+        }
+      },
+      "expect": {
+        "address": "d8da099cb0113f356e21b639892353e944d5173a",
+        "eip55": "0xD8dA099cB0113F356e21b639892353E944d5173a"
+      },
+      "wrong": {
+        "keccak_of_compressed": "a53b4f34e16282a6d802e606c744698813d27c83",
+        "keccak_with_0x04_prefix": "88eaae691b27306f1bb72696fa90fd9140519733",
+        "first_20_bytes_not_last_20": "5b10a4e8210a5f797dc5a45ed8da099cb0113f35",
+        "note": "each is 20 well-formed bytes and each is a different address nobody holds a key for"
+      }
+    },
+    "V5-05": {
+      "claim": "under schemeId 5 a memo is the only shape -- an empty ephemeralPubKey and a non-empty metadata -- and any other shape is a skip at the entry point, not an error",
+      "given": {
+        "ephemeralPubKey_lengths": [
+          0,
+          1,
+          33,
+          1601
+        ],
+        "metadata_lengths": [
+          0,
+          1,
+          57
+        ],
+        "ephemeralPubKeys": {
+          "0": "",
+          "1": "02",
+          "33": "02466d7fcae563e5cb09a0d1870bb580344804617879a14949cf22285f1bae3f27",
+          "1601": "02466d7fcae563e5cb09a0d1870bb580344804617879a14949cf22285f1bae3f270d6e5c4bbd727969eb1eeb7d4dddf7b6de3c73b0ee83a22858d2209794f845a2133d27529286e6be0d1296dc80390643813669c202f29ff1a206e79333998aa780d82338402d3011f282b4490a4087f6359cb04f30e5fb4e799d159e52413310b2e5457ed4d1495b731ba47e68aca2bb77e92b01b9f0fee0d73cef274d0a85e986a434757749c87454497334fdc3cf964afff57c98d9b306a03ed7b91c3e6946aea733bd83383d51f2515c97f5034758fd2049670d85a263afb02b02e311b5fb9f69e0aadc73cddc70262307a76f5881c593fcbcf06d8f62fc67c2e1c40ef05964c56c233ab681459df7617468da51725ba0c7b7a8c566034a71bd35fe9554188ab3bf38d26e99c5eaf4b2d925c99a32ec9bec36ec6dcd75a3675b2b719df775c9f02c4bbe832d129eb2a28ff9bb0641e401f6269a678278e08422d1d8d432d86a1d77b73b4e463fab727f76ba35774206956960cffaefe668cff364de2e7bf6aec32fc94736d18e49421cdc0dc095a505572fccdf3d22035ea9619f52be44c5af90a478e9a44f90d002932124f2f5de231e9a6ec47193f2f6a83ba55231e542462d12228f8579b2c94b5084d079200780f26a879909bfbd4a57eb100daba95c4d7ea849f9a3fc7e5e95a28221e8f493b55b3b60f18618f2ed9ebc0b7285a05089415c47937aa0209c36c1df6ca11bafba4203334b37f25219afeb2b25f832de6b8b869ec7d7399bee0ea4a3c3b4989ff68595110eb62643b1a592d2549c7f105b588e98fe5180a3ea61c29c67ab0b915793be5367d8b566a818bd88e99fc44bae5ca25ed2de7a41af9207d682b357280497cfafbe0426ea4cce14b099c8464ad7a6950c24412e3de6be79330aa719eb744cb86fd22d7874c372ef88ac85a7a2e2a32e259167a45f14ce6b742afa263654d4affa86de21e0c04b90b0042dcafcf9f5a7cac897caa792377e9d71285665df11d291ac22a2f5c04e5ecd161725d94f4ac5e19ed6704bdb86650173379a463fab84b37bea8769bc3685e8308b16fe3b3a647c93b0bd48fd730a4ca49e2d5bbf7e0d85d51c467fd2277410f21b3056f8ba4b36b068888f7c50d234a7f9349c1be036993ad3ab010b735ff29aafb32c5ea57864823a885ac43d1e411c4a5675f9f2f2a199823caca64858f93dd8e57c022c4b00de1ea71e26333730bd6d7c8073f8e050eb68cf8d30021bc6abfe35449a9208757c8854731358596ec97b19a4f513dbdf5b31b82c5c5959622a8c88d560fb1487c1f943ce5a23a114e3954a24be9089ca2ac4c3a661db6e7c4553b86a06fb8a8e98ba80e4ae633ef6e562e0c8eab0b5052b06c164c3af2153790b4d99540ede48c17d6ad6aa03d748c135e58a0cbe03572ad32af0adf909923295618c9ac832937f7f8b7bc4b961caae8780a675959fc106137880876dee1e0a5c6afcff2741b113f2364a381cfcfefc5715b3d1d7d0f406e5d458d8993bcd2f7acebc95145eaf2794487091297f81a85936e806445dcb8846fd7355702deb41a609bc1ecc393f96a70f52d13bfee8724aa834da42942eb6a27319dbb4f12a98f17bd98feae836fc6aa4e0d3e1a03819c252b5c424d6ce4a36ec6f1a7d5c49013622ca91058c56e8d43841ed9c79eea22d225a12c244cb0a596c93ae116572ac79916f6ce63f9392f9c8f82881aa7be3c7850ccb058bd2e075a171770a07a2c6d4e69ecb7b87c7b1665fdd8b5db29029e696c2d63f410f9678ff253b8f18b8a1337855b9ecbbb2e0151ffbeb4fe0a8a49e7ac372b1e53e98d78ade3990fb7622794969c0d3db3f1ca13319073b63c7055863ae9c1df42085ffc4ad93b84a5053b2aee4050b407bb378bf94d89b952b99dc3dd1cc92ff452318b2fca21818eaa848af012542e06a451428606bab27c54590e3cf52e4f2fd660eb449d66910bc983666140200a0a90ce27fcd2ed05bf36a89aee08dcb10a272e675ee20fee5fe411ef36617d79694f3fcee2b6915d0de110132cc1699763edf9a3f288a7d5021105e89c2750a63d7e55d1a7e40d2c4ae6a0b6e56fa8cd632f698e04961b262f6399cd4f0c511bd38f741fffa16732f7153b3a43b19a0a9b03fe8fbe028ab0c08b68658a83ef0e97185cad001d9d3937518b920720abdc217229f974468069889dfec65232782dd0c1626312aebc6fc6dbffc3dba6b56a2c91f38a948671750f36787df81"
+        },
+        "metadatas": {
+          "0": "",
+          "1": "c8",
+          "57": "c81111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111"
+        },
+        "fields_are": "V5-12's epk || ct and V5-02's first memo's metadata, cut to each length or padded to it with 0x11 bytes"
+      },
+      "expect": {
+        "outcome": "a memo if ephemeralPubKey is empty and metadata is not; a skip otherwise"
+      },
+      "wrong": {
+        "note": "raising, or propagating a library exception: anyone can call announce() with any bytes. Or reading a 1601-byte ephemeralPubKey under schemeId 5 as an opening: an ERC-8441 opening is a schemeId 3 payment and carries schemeId 3"
+      }
+    },
+    "V5-06": {
+      "claim": "the view tag is metadata[0], and any later bytes are ignored",
+      "given": {
+        "stealthAddress": "d8da099cb0113f356e21b639892353e944d5173a",
+        "ephemeralPubKey": "",
+        "metadata_view_tag_only": "c8",
+        "metadata_with_token_block": "c8eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee0000000000000000000000000000000000000000000000000de0b6b3a7640000",
+        "memo_is": "V5-02's memo at counter 1"
+      },
+      "expect": {
+        "view_tag_at_index_0": "c8",
+        "outcome": "both metadata values parse, to the same view tag"
+      },
+      "wrong": {
+        "last_byte_of_metadata": "00",
+        "note": "requiring metadata to be exactly one byte, which skips every payment from a sender that follows ERC-5564's token-metadata recommendation; or reading the tag off the end of metadata"
+      }
+    },
+    "V5-08": {
+      "claim": "the announced stealthAddress decides a memo: the right view tag with another address is a skip",
+      "given": {
+        "k_pairwise": "d8e180fff65cb2c76e9d0c63b542927e53623ed101b479c3d25f5a2e9e171de0",
+        "spending_pk": "03baf7689c0a3558fb604589036a8d1e4b685d909f6e0e2c6018a14049ae64ec26",
+        "state": "as V5-07, h = 0",
+        "memo_honest": {
+          "stealthAddress": "d8da099cb0113f356e21b639892353e944d5173a",
+          "metadata": "c8"
+        },
+        "memo_lie": {
+          "stealthAddress": "88eaae691b27306f1bb72696fa90fd9140519733",
+          "metadata": "c8"
+        }
+      },
+      "expect": {
+        "honest": "match at counter 1",
+        "lie": "skip, and h stays 0"
+      },
+      "wrong": {
+        "note": "matching memos on the one-byte view tag, which a memo for someone else carries with probability 1/256 per counter tried: a scanner with 100 channels and a window of 40 counters would match most foreign memos"
+      }
+    }
+  }
+}

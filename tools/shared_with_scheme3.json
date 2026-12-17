@@ -1,0 +1,31 @@
+{
+  "scheme3_commit": "d233f77fbcb83738c2319f0a7fa9e6109355c212",
+  "files": {
+    "crates/core/Cargo.toml": "fbbddf92f5c882c4d1cacb9eec793b1dc07be1cdc313c50c5324cd700c6f0621",
+    "crates/core/src/lib.rs": "263669ca35fd5a9ec0c9245b0935d0bb62fd7bee4ffe5fb7f32a30927e5e0bf6",
+    "crates/ec/Cargo.toml": "7a67a35c7f1ccb0bbdba0e17c9b824fdf98d0d084026fda6c775b2bdf4dc40b8",
+    "crates/ec/src/lib.rs": "5512d4875738a56b4dc27ec5cc8a7bbcd57ac5ddc725a825c212eec5ae08d642",
+    "crates/kem/Cargo.toml": "8a92ee01cdebe543f787757c0617c7f4fd7fc191b48b06a32a05a90a36a57435",
+    "crates/kem/src/acvp.rs": "cc9fb3c442f7813e1719e8f10e42f90650c930e26c25b220fd4f9af6ff4b7d37",
+    "crates/kem/src/lib.rs": "0febe77897b1658adbb077eb06b90ff340e5f03f2ac9bd09bdd8076ffbfe5b16",
+    "tools/vecprim.py": "085ab5a995090f54c90800d378ad6defa4c80c87efb752508a44ed57bd856206",
+    "vectors/tier1/ml-kem-1024-acvp.json": "2cc63e9485d40500a536be4965dfb75709d00d0bf59dc27d8ebd9b48badb13b2",
+    "contracts/foundry.toml": "b5ac2d246d48b88a2fe323f08056cc5574db0f1106a8a75ad3d9b7c2dfe4c439",
+    "contracts/src/ERC5564Announcer.sol": "88a3c8c67ab7051dc228840362f79429c7e4e5d9ed946b4fe3e2a596e4bcf531",
+    "harness/eip7623.py": "fd02556d9e0a203ee4beda11b52a4447afa4e413172a66a663d46a4ff26fb4e6",
+    "harness/evm.py": "af2a27ac9a8193f9d683b04c3ab5078d3162a0537814d3b040bf7476cecec2d4",
+    "harness/erc5564.py": "7623d30e4dd2309268c9898f39e8116625b5915e3f01c6c37dba0a52dbd2a099",
+    "harness/announcement/deployed_bytecode.hex": "63b146d4bd6159cf3cee5242d39ddd9f9cefd9f4fb9222f57b39e7a4f7ed5972",
+    "harness/registration/deployed_bytecode.hex": "a526c246e22a5baf46b907ed1642bb5e790c8a38956a33469d107071248f55de"
+  },
+  "ahead_of_scheme3": {
+    "why": "ERC-8441 moves to ML-KEM-1024 as well, and this tree made the move first. The hashes recorded above for these files are this tree's, not the schemeId 3 commit's. The schemeId 3 tree takes them unchanged; then `check_shared.py --update` records its commit and empties this list.",
+    "files": [
+      "crates/core/src/lib.rs",
+      "crates/kem/src/acvp.rs",
+      "crates/kem/src/lib.rs",
+      "tools/vecprim.py",
+      "vectors/tier1/ml-kem-1024-acvp.json"
+    ]
+  }
+}
