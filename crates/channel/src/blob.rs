@@ -20,7 +20,12 @@
 //! pruned or not served, it holds in [`UnresolvedOpenings`] and reports nothing for, until the
 //! ciphertext reaches it another way: delivered by anyone ([`admit_delivered`]), in a blob
 //! verified against the versioned hash ([`admit_verified_blob`]), or announced again in the
-//! calldata form (§7).
+//! calldata form ([`admit_calldata`]). Each returns the block the payment was first announced
+//! in, which the channel's memos are scanned from (§7).
+//!
+//! A scanner with the blob option scans every calldata-form announcement with
+//! [`admit_calldata`] rather than [`scheme3::admit`], so that a payment it holds in the blob
+//! form keeps its first block when the calldata form arrives later.
 //!
 //! A sender uses the blob form only for a recipient whose schemeId 5 entry opts into it (§2):
 //! [`scheme3::Options::read`] with [`scheme3::Options::blob`] set.
@@ -324,14 +329,13 @@ pub fn admit(
     }
 }
 
-/// `epk ‖ ct` delivered for a held announcement, by anyone and by any mechanism, including a
-/// calldata-form announcement of the same payment (§7). On the first held announcement it
-/// authenticates against, that announcement is resolved and its channel opened in `book`.
+/// `epk ‖ ct` delivered for a held announcement, by anyone and by any mechanism (§7). Every
+/// held announcement it authenticates against is resolved, and the channel opened in `book`.
 ///
-/// Returns the payment once, with the block the announcement was published in: the scanner
-/// rescans the channel's messages from there (ERC-WWWW §6). [`None`] if the data authenticates
-/// against nothing held, which changes nothing, or if `book` already holds the channel, which
-/// resolves the announcement and reports nothing again.
+/// Returns the payment once, with the first block it was announced in: the scanner rescans
+/// the channel's memos from there (ERC-WWWW §6). [`None`] if the data authenticates against
+/// nothing held, which changes nothing, or if `book` already holds the channel, which resolves
+/// the announcement and reports nothing again.
 pub fn admit_delivered(
     book: &mut ScannerChannels,
     unresolved: &mut UnresolvedOpenings,
@@ -341,6 +345,29 @@ pub fn admit_delivered(
     let (held, m) = unresolved.deliver(epk_ct, |op| scheme3::authenticate(scanner, op))?;
     book.open(&m.channel_key, scanner.spending())
         .then_some((held.block, m))
+}
+
+/// Scan a calldata-form announcement published in `block`, for a scanner that takes the blob
+/// option (§7, item 2). Its `epk ‖ ct` is tried against the held announcements first: a
+/// payment held since an earlier block is resolved, and returned with that block. Otherwise the
+/// announcement is matched as [`scheme3::admit`] does, and returned with `block`.
+///
+/// Returns the payment once, as the channel's counter 0, with the block to scan the channel's
+/// memos from. [`None`] if it does not match, or if `book` already holds the channel.
+pub fn admit_calldata(
+    book: &mut ScannerChannels,
+    unresolved: &mut UnresolvedOpenings,
+    scanner: &Scanner,
+    block: u64,
+    opening: &Opening,
+) -> Option<(u64, Match)> {
+    let (_, epk_ct, _) = opening.to_bytes();
+    if let Some((held, m)) = unresolved.deliver(&epk_ct, |op| scheme3::authenticate(scanner, op)) {
+        return book
+            .open(&m.channel_key, scanner.spending())
+            .then_some((held.block.min(block), m));
+    }
+    scheme3::admit(book, scanner, opening).map(|m| (block, m))
 }
 
 /// A blob the caller has checked against `versioned_hash`, for example one fetched from an
@@ -403,8 +430,9 @@ impl UnresolvedOpenings {
 
     /// Try delivered `epk ‖ ct` against each held announcement with the same `epk`, in the
     /// order held. The first for which `authenticate` returns a match is removed and returned
-    /// with it. Data that authenticates against none changes nothing: it may have been wrong,
-    /// or meant for another announcement. §7.
+    /// with it, together with every other held copy of the same payment, and its block is the
+    /// earliest among them. Data that authenticates against none changes nothing: it may have
+    /// been wrong, or meant for another announcement. §7.
     ///
     /// `authenticate` is ERC-8441's match without the book (ERC-KKKK §6),
     /// [`scheme3::authenticate`] for a scanner. Opening the channel is the caller's, as
@@ -419,18 +447,23 @@ impl UnresolvedOpenings {
         }
         let (epk, ct) = epk_ct.split_at(33);
         let epk = pqsa_ec::decode_point(epk).ok()?;
-        let (at, m) = self.held.iter().enumerate().find_map(|(at, h)| {
+        let (at, opening, m) = self.held.iter().enumerate().find_map(|(at, h)| {
             if h.announcement.epk != epk {
                 return None;
             }
-            authenticate(&h.announcement.with_ct(ct)?).map(|m| (at, m))
+            let opening = h.announcement.with_ct(ct)?;
+            let m = authenticate(&opening)?;
+            Some((at, opening, m))
         })?;
-        Some((self.held.remove(at), m))
+        let mut found = self.held.remove(at);
+        found.block = self.resolve_copies(found.block, &opening);
+        Some((found, m))
     }
 
     /// Decide every held announcement that names `versioned_hash`, from `blob`, which the
-    /// caller has checked against that hash. Each is removed, matched or not; the matches are
-    /// returned, in the order held. §7.
+    /// caller has checked against that hash. Each is removed, matched or not, and so is every
+    /// other held copy of a matched payment; the matches are returned in block order, each with
+    /// the earliest block among its copies. §7.
     pub fn decide(
         &mut self,
         versioned_hash: &VersionedHash,
@@ -440,17 +473,38 @@ impl UnresolvedOpenings {
         if blob.len() != BYTES_PER_BLOB {
             return Vec::new();
         }
-        let (named, kept): (Vec<_>, Vec<_>) = core::mem::take(&mut self.held)
+        let (mut named, kept): (Vec<_>, Vec<_>) = core::mem::take(&mut self.held)
             .into_iter()
             .partition(|h| &h.announcement.versioned_hash == versioned_hash);
         self.held = kept;
+        named.sort_by_key(|h| h.block);
         named
             .into_iter()
-            .filter_map(|h| {
-                let m = authenticate(&h.announcement.opening_in(blob)?)?;
+            .filter_map(|mut h| {
+                let opening = h.announcement.opening_in(blob)?;
+                let m = authenticate(&opening)?;
+                h.block = self.resolve_copies(h.block, &opening);
                 Some((h, m))
             })
             .collect()
+    }
+
+    /// Remove every held copy of the payment `opening` authenticated, and return the earliest
+    /// of `block` and their blocks. A copy has the same `epk`, address and view tag, and names
+    /// any blob: the address binds `epk` and `ct`, so it is the same payment (§7).
+    fn resolve_copies(&mut self, block: u64, opening: &Opening) -> u64 {
+        let mut first = block;
+        self.held.retain(|h| {
+            let a = &h.announcement;
+            let copy = a.epk == opening.epk
+                && a.stealth_address == opening.stealth_address
+                && a.view_tag == opening.view_tag;
+            if copy {
+                first = first.min(h.block);
+            }
+            !copy
+        });
+        first
     }
 
     /// The held announcements, in the order held.

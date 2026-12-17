@@ -42,6 +42,12 @@ fn opened() -> (Master, Scanner, Opening, SenderChannel, ScannerChannels) {
     (master, scanner, opening, ch, book)
 }
 
+/// The next memo, as a sender all of whose earlier memos are finalized sends it (ERC-WWWW §4).
+fn pay(ch: &mut SenderChannel) -> Memo {
+    let included = ch.next_counter() - 1;
+    ch.pay(included, None).unwrap().expect("inside the window")
+}
+
 fn wire(m: &Memo) -> Memo {
     let (addr, epk, metadata) = m.to_bytes();
     Memo::from_bytes(&addr, &epk, &metadata).expect("round trip")
@@ -64,7 +70,7 @@ fn a_channel_from_any_shared_key_carries_memos_from_counter_1() {
     assert!(book.open(&k, spending));
     assert!(!book.open(&k, spending), "a key is held once");
     for want in 1..=3u128 {
-        let memo = sender.pay().unwrap();
+        let memo = pay(&mut sender);
         assert_eq!(
             (memo.view_tag, memo.stealth_address),
             payment_at(&k, want, &spending).unwrap()
@@ -123,7 +129,7 @@ fn the_options_entry_is_one_byte_of_two_bits() {
 #[test]
 fn memo_wire_shape_and_skips() {
     let (_, _, _, mut ch, _) = opened();
-    let memo = ch.pay().unwrap();
+    let memo = pay(&mut ch);
     let (addr, epk, metadata) = memo.to_bytes();
     assert!(epk.is_empty());
     assert_eq!(metadata.len(), 1, "the one-byte view tag and nothing else");
@@ -135,6 +141,42 @@ fn memo_wire_shape_and_skips() {
     assert!(Memo::from_event(5, &addr, &epk, &metadata).is_some());
 }
 
+#[test]
+fn a_sender_keeps_each_memo_inside_the_scanners_window() {
+    // ERC-WWWW §4, item 3: counter i needs i ≤ included + L, and i < p + L for each memo p
+    // that may still be included.
+    let spending = pqsa_ec::public_point(&[0x11; 32]).unwrap();
+    let k = [0x5d; 32];
+    let mut sender = SenderChannel::new(Zeroizing::new(k), spending);
+    let mut book = ScannerChannels::default();
+    assert!(book.open(&k, spending));
+    let l = SCAN_LOOKAHEAD as u128;
+    assert_eq!(sender.pay(1, None).err(), Some(Error::Malformed));
+    assert_eq!(sender.pay(0, Some(0)).err(), Some(Error::Malformed));
+
+    // Twenty memos sent, none finalized yet.
+    let first = sender.pay(0, None).unwrap().unwrap();
+    let sent: Vec<Memo> = (2..=l)
+        .map(|_| sender.pay(0, Some(1)).unwrap().unwrap())
+        .collect();
+    // Were all twenty dropped, counter 21 would be past the scanner's window.
+    assert!(sender.pay(0, None).unwrap().is_none());
+    // With 20 finalized and 1 still pending, 21 landing first would leave 1 below the window.
+    assert!(sender.pay(l, Some(1)).unwrap().is_none());
+    assert_eq!(
+        sender.next_counter(),
+        l + 1,
+        "a refused memo uses no counter"
+    );
+
+    // Once all twenty land, in any order, the scanner finds each, and then counter 21.
+    for memo in sent.iter().rev() {
+        assert!(book.match_memo(memo).is_some());
+    }
+    assert_eq!(book.match_memo(&first).unwrap().counter, 1);
+    let next = sender.pay(l, None).unwrap().unwrap();
+    assert_eq!(book.match_memo(&next).unwrap().counter, l + 1);
+}
 // --- the channel option ----------------------------------------------------------------
 
 #[test]
@@ -253,7 +295,7 @@ fn a_channel_round_trips_over_the_wire() {
     let base = scheme3::admit(&mut book, &scanner, &parsed).expect("the opening is ours");
     assert_eq!(book.len(), 1);
     for i in 1..=50u128 {
-        let memo = ch.pay().unwrap();
+        let memo = pay(&mut ch);
         let m = book
             .match_memo(&wire(&memo))
             .unwrap_or_else(|| panic!("memo at counter {i}"));
@@ -292,7 +334,7 @@ fn an_opening_with_a_lying_address_opens_nothing() {
 #[test]
 fn a_replayed_opening_is_one_channel_and_no_second_payment() {
     let (_, scanner, opening, mut ch, mut book) = opened();
-    let memo = ch.pay().unwrap();
+    let memo = pay(&mut ch);
     assert_eq!(book.match_memo(&memo).unwrap().counter, 1);
     assert!(
         scheme3::admit(&mut book, &scanner, &opening).is_none(),
@@ -312,7 +354,7 @@ fn a_replayed_opening_re_delivers_to_a_scanner_that_missed_it() {
     // arrived first. A byte-for-byte replay opens the same channel, and the memos then match
     // when rescanned in order.
     let (meta, _, scanner, opening, mut ch) = fixture();
-    let memos: Vec<Memo> = (0..3).map(|_| ch.pay().unwrap()).collect();
+    let memos: Vec<Memo> = (0..3).map(|_| pay(&mut ch)).collect();
     let mut book = ScannerChannels::default();
     assert!(memos.iter().all(|m| book.match_memo(m).is_none()));
     let (rebuilt, _) = scheme3::open(&meta, &[0x33; 64]).unwrap();
@@ -334,7 +376,7 @@ fn a_replayed_opening_re_delivers_to_a_scanner_that_missed_it() {
 #[test]
 fn a_replayed_memo_matches_once() {
     let (_, _, _, mut ch, mut book) = opened();
-    let memo = ch.pay().unwrap();
+    let memo = pay(&mut ch);
     assert!(book.match_memo(&memo).is_some());
     assert!(book.match_memo(&memo).is_none());
 }
@@ -342,7 +384,7 @@ fn a_replayed_memo_matches_once() {
 #[test]
 fn a_memo_with_a_lying_address_is_a_skip() {
     let (_, _, _, mut ch, mut book) = opened();
-    let mut memo = ch.pay().unwrap();
+    let mut memo = pay(&mut ch);
     memo.stealth_address[5] ^= 0x40;
     assert!(book.match_memo(&memo).is_none());
     assert_eq!(book.iter().next().unwrap().highest_counter(), 0);
@@ -351,7 +393,7 @@ fn a_memo_with_a_lying_address_is_a_skip() {
 #[test]
 fn out_of_order_memos_inside_the_band_are_found() {
     let (_, _, _, mut ch, mut book) = opened();
-    let memos: Vec<Memo> = (0..5).map(|_| ch.pay().unwrap()).collect();
+    let memos: Vec<Memo> = (0..5).map(|_| pay(&mut ch)).collect();
     // Counters 1..=5 arrive as 5, 3, 1, 4, 2.
     for (idx, want) in [(4usize, 5u128), (2, 3), (0, 1), (3, 4), (1, 2)] {
         assert_eq!(book.match_memo(&memos[idx]).unwrap().counter, want);
@@ -362,7 +404,7 @@ fn out_of_order_memos_inside_the_band_are_found() {
 fn the_window_edges() {
     let (_, scanner, opening, mut ch, _) = opened();
     let l = SCAN_LOOKAHEAD as u128;
-    let memos: Vec<Memo> = (0..3 * l).map(|_| ch.pay().unwrap()).collect();
+    let memos: Vec<Memo> = (0..3 * l).map(|_| pay(&mut ch)).collect();
     let memo_at = |c: u128| memos[(c - 1) as usize];
     let fresh = || {
         let mut book = ScannerChannels::default();
@@ -389,9 +431,9 @@ fn the_window_edges() {
 fn a_wider_window_recovers_what_the_default_misses() {
     let (_, _, scanner, opening, mut ch) = fixture();
     for _ in 0..40 {
-        ch.pay().unwrap();
+        pay(&mut ch);
     }
-    let late = ch.pay().unwrap(); // counter 41
+    let late = pay(&mut ch); // counter 41
     let mut book = ScannerChannels::default();
     scheme3::admit(&mut book, &scanner, &opening).unwrap();
     assert!(book.match_memo(&late).is_none());
@@ -415,21 +457,15 @@ fn two_channels_to_one_recipient_stay_apart() {
         .channel_key;
     assert_ne!(*ka, *kb);
     for _ in 0..5 {
-        assert_eq!(
-            *book.match_memo(&b.pay().unwrap()).unwrap().channel_key,
-            *kb
-        );
-        assert_eq!(
-            *book.match_memo(&a.pay().unwrap()).unwrap().channel_key,
-            *ka
-        );
+        assert_eq!(*book.match_memo(&pay(&mut b)).unwrap().channel_key, *kb);
+        assert_eq!(*book.match_memo(&pay(&mut a)).unwrap().channel_key, *ka);
     }
 }
 
 #[test]
 fn persistence_is_role_tagged_and_round_trips() {
     let (_, _, _, mut ch, mut book) = opened();
-    let memos: Vec<Memo> = (0..6).map(|_| ch.pay().unwrap()).collect();
+    let memos: Vec<Memo> = (0..6).map(|_| pay(&mut ch)).collect();
     for i in [0usize, 1, 4] {
         book.match_memo(&memos[i]).unwrap();
     }
@@ -463,7 +499,7 @@ fn persistence_is_role_tagged_and_round_trips() {
     assert_eq!(book2.match_memo(&memos[5]).unwrap().counter, 6);
     assert_eq!(
         book2
-            .match_memo(&restored_sender.pay().unwrap())
+            .match_memo(&pay(&mut restored_sender))
             .unwrap()
             .counter,
         7
@@ -501,7 +537,10 @@ fn a_sender_record_at_counter_zero_or_the_top_is_refused_or_exhausted() {
     assert!(SenderChannel::from_bytes(&b).is_err());
     b[66..82].copy_from_slice(&u128::MAX.to_be_bytes());
     let mut top = SenderChannel::from_bytes(&b).unwrap();
-    assert!(matches!(top.pay(), Err(Error::CounterExhausted)));
+    assert!(matches!(
+        top.pay(u128::MAX - 1, None),
+        Err(Error::CounterExhausted)
+    ));
     assert_eq!(
         top.next_counter(),
         u128::MAX,
@@ -580,7 +619,7 @@ fn a_retired_channel_resumes_without_rescanning_openings() {
     let key = *book.iter().next().unwrap().key();
     let retired = book.retire(&key).unwrap();
     let saved = retired.to_bytes();
-    let memo = ch.pay().unwrap();
+    let memo = pay(&mut ch);
     assert!(
         book.match_memo(&memo).is_none(),
         "a retired channel is not derived"
@@ -597,7 +636,7 @@ fn a_counter_whose_offset_fails_is_skipped_by_the_sender() {
     let (_, _, _, _, mut ch) = fixture();
     for want in 1..=5u128 {
         assert_eq!(ch.next_counter(), want);
-        ch.pay().unwrap();
+        pay(&mut ch);
     }
 }
 
@@ -612,7 +651,7 @@ fn persisted_records_keep_their_bytes() {
         .collect();
     let (meta, _, tracking) = scheme3::keygen(&seed).unwrap();
     let (opening, mut ch) = scheme3::open(&meta, &[0x11; 64]).unwrap();
-    let memos: Vec<Memo> = (0..4).map(|_| ch.pay().unwrap()).collect();
+    let memos: Vec<Memo> = (0..4).map(|_| pay(&mut ch)).collect();
     let scanner = scheme3::bind(&tracking, &meta).unwrap();
     let mut book = ScannerChannels::default();
     scheme3::admit(&mut book, &scanner, &opening).unwrap();
@@ -925,8 +964,9 @@ fn an_unobtainable_blob_is_held_and_reports_nothing_until_delivered() {
 }
 
 #[test]
-fn a_calldata_re_announcement_resolves_a_held_announcement() {
+fn a_calldata_re_announcement_rescans_from_the_held_announcements_block() {
     let (scanner, opening, announcement, _) = blob_fixture(7);
+    let (_, _, _, _, mut sender) = fixture();
     let mut book = ScannerChannels::default();
     let mut unresolved = UnresolvedOpenings::default();
     blob::admit(
@@ -937,15 +977,63 @@ fn a_calldata_re_announcement_resolves_a_held_announcement() {
         &announcement,
         BlobLookup::Unavailable,
     );
-    // The sender announces the same payment in the calldata form: it is matched as ERC-8441's,
-    // and its epk || ct, tried against what is held, resolves the blob form without a second
-    // report.
-    let m = scheme3::admit(&mut book, &scanner, &opening).unwrap();
-    assert_eq!(m.counter, 0);
+    // A memo sent after the blob form finds no channel yet.
+    let memo = pay(&mut sender);
+    assert!(book.match_memo(&memo).is_none());
+    // The sender announces the same payment again in the calldata form, in block 150. The held
+    // blob form is resolved, and the channel's memos are scanned from block 100, not 150.
+    let (block, m) =
+        blob::admit_calldata(&mut book, &mut unresolved, &scanner, 150, &opening).unwrap();
+    assert_eq!((block, m.counter), (100, 0));
+    assert!(unresolved.is_empty());
+    assert_eq!(book.match_memo(&memo).unwrap().counter, 1);
+    // Announced or delivered again, the payment is not reported again.
+    assert!(blob::admit_calldata(&mut book, &mut unresolved, &scanner, 160, &opening).is_none());
     let (_, epk_ct, _) = opening.to_bytes();
     assert!(blob::admit_delivered(&mut book, &mut unresolved, &scanner, &epk_ct).is_none());
-    assert!(unresolved.is_empty());
     assert_eq!(book.len(), 1);
+}
+
+#[test]
+fn a_calldata_form_with_nothing_held_is_scanned_from_its_own_block() {
+    let (scanner, opening, _, _) = blob_fixture(7);
+    let mut book = ScannerChannels::default();
+    let mut unresolved = UnresolvedOpenings::default();
+    let (block, m) =
+        blob::admit_calldata(&mut book, &mut unresolved, &scanner, 150, &opening).unwrap();
+    assert_eq!((block, m.counter), (150, 0));
+}
+
+#[test]
+fn every_held_copy_of_a_payment_resolves_from_the_first() {
+    let (scanner, opening, announcement, data) = blob_fixture(7);
+    let elsewhere = blob::Announcement::of(&opening, test_versioned_hash(0xc3), 9).unwrap();
+    let (_, epk_ct, _) = opening.to_bytes();
+
+    // Delivered epk || ct resolves both copies, from the earlier one's block.
+    let mut held = UnresolvedOpenings::default();
+    assert!(held.hold(140, announcement.clone()));
+    assert!(held.hold(120, elsewhere.clone()));
+    let mut book = ScannerChannels::default();
+    let (block, _) = blob::admit_delivered(&mut book, &mut held, &scanner, &epk_ct).unwrap();
+    assert_eq!(block, 120);
+    assert!(held.is_empty());
+
+    // So does a verified blob that names only the later one.
+    let mut held = UnresolvedOpenings::default();
+    held.hold(140, announcement.clone());
+    held.hold(120, elsewhere);
+    let mut book = ScannerChannels::default();
+    let found = blob::admit_verified_blob(
+        &mut book,
+        &mut held,
+        &scanner,
+        &announcement.versioned_hash,
+        &data,
+    );
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].0, 120);
+    assert!(held.is_empty());
 }
 
 #[test]
@@ -970,13 +1058,14 @@ fn a_held_announcement_with_a_lying_address_stays_held() {
 
 #[test]
 fn a_verified_blob_decides_every_announcement_that_names_it() {
-    let (scanner, opening, announcement, mut data) = blob_fixture(7);
+    let (scanner, _, announcement, mut data) = blob_fixture(7);
     let (stranger_meta, _, _) = scheme3::keygen(&stranger()).unwrap();
     let (foreign, _) = scheme3::open(&stranger_meta, &[0x55; 64]).unwrap();
     blob::place(&mut data, 58, foreign.ct()).unwrap();
     let vh = announcement.versioned_hash;
     let foreign_announcement = blob::Announcement::of(&foreign, vh, 58).unwrap();
-    let elsewhere = blob::Announcement::of(&opening, test_versioned_hash(0xc2), 0).unwrap();
+    // Another payment, in another blob. A copy of the matched payment would be resolved with it.
+    let elsewhere = blob::Announcement::of(&foreign, test_versioned_hash(0xc2), 0).unwrap();
     let mut book = ScannerChannels::default();
     let mut unresolved = UnresolvedOpenings::default();
     for (block, a) in [

@@ -1,28 +1,22 @@
-"""Emit the tier-2 conformance vectors. **Imports nothing from the implementation.**
+"""Emit the tier-2 conformance vectors. Imports nothing from the implementation.
 
     gen_vectors.py [--out vectors] [root]
 
 Exit 0 if every row in every supported plan section is emitted, 1 on a coverage or content
 failure, and 2 on a usage error.
 
-WHY THIS FILE EXISTS AND WHAT IT MUST NOT DO. This generator comes ahead of any
-cryptography, deliberately, for one reason: a fixture derived from the
-code it validates tests self-consistency and nothing else. So it imports `tools/vecprim.py`
--- arithmetic written from the standards -- and the vendored NIST ACVP file, and nothing from
-`crates/`.
+A fixture derived from the code it validates tests only self-consistency. So this generator
+imports `tools/vecprim.py`, arithmetic written from the standards, and the vendored NIST ACVP
+file, and nothing from `crates/`.
 
-**The row list is read off `vectors/PLAN.md`.** It is not written here. A generator with its own
-list of ids can emit a set that disagrees with the plan and report success, and the plan is what
-the author reads.
+The row list is read off `vectors/PLAN.md`, not written here. A generator with its own list of
+ids could emit a set that disagrees with the plan and still report success, and the plan is
+what a reader reads.
 
-THE ML-KEM SUBSTITUTION, AND WHAT IT COSTS. The plan assumed the generator would use "one
-ML-KEM library". None is installed and writing one is a project rather than a task -- 600-plus
-lines of NTT and sampling, and a second unreviewed KEM in the tree. So this consumes NIST ACVP
-`(d, z) -> ek` and `(ek, m) -> (c, k)` tuples instead, which is what the tier split already says.
-
-ACVP's keyGen and encapsulation cases use different keys, so the surviving vectors use only
-combinations directly supported by published tuples. The generator fails if the plan names a
-row it cannot build; it never emits placeholders.
+ML-KEM values come from NIST ACVP `(d, z) -> ek` and `(ek, m) -> (c, k)` tuples rather than from
+an ML-KEM library, so the tree holds no second, unreviewed KEM. ACVP's keyGen and encapsulation
+cases use different keys, so the vectors use only combinations the published tuples support.
+The generator fails if the plan names a row it cannot build; it never emits placeholders.
 """
 
 from __future__ import annotations
@@ -66,10 +60,10 @@ GROUPS = ("1", "2", "3", "4", "5")
 GROUP = re.compile(r"^## (?:\d+[a-z]?)\.\s*Section([\d.]+)")
 ROW = re.compile(r"^\|\s*(V[0-9A-Z]+-\d+[a-z]?)\s*\|")
 
-# THE WITHDRAWN-ROW RULE: a row whose CLAIM cell is struck through or says "no vector --
-# deliberately" is not a fixture. A reader should still see it, and a generator must neither
-# emit it (that resurrects a requirement that no longer exists) nor report it missing (that
-# demands a fixture for one). The self-test exercises both patterns.
+# Withdrawn and reserved rows: a row whose claim cell is struck through or says "no vector --
+# deliberately" is not a fixture. A reader still sees it, and the generator neither emits it,
+# which would make a requirement the plan does not make, nor reports it missing, which would
+# demand a fixture for one. The self-test exercises both patterns.
 #
 # WITHDRAWN_CELL is case-sensitive and claim-cell-scoped on purpose: a live row's failure
 # column may legitimately say "the withdrawn rule", and matching case-insensitively anywhere
@@ -78,7 +72,7 @@ EMPTY_CELL = re.compile(r"no vector\s*[-—–]{1,2}\s*deliberately", re.I)
 WITHDRAWN_CELL = re.compile(r"WITHDRAWN|~~")
 
 # Inline code spans are blanked before the split, so a pipe inside backticks cannot shift
-# every cell to its right -- the plan escapes literal pipes as `\|` inside code spans, and a
+# every cell to its right: the plan escapes literal pipes as `\|` inside code spans, and a
 # raw split reads each one as a cell boundary.
 CODE_SPAN = re.compile(r"`[^`]*`")
 
@@ -107,14 +101,10 @@ COUNTER_BYTES = 16
 # ERC-8441's schemeId 3 separator: the opening's payment secret (ERC-KKKK Section 4), V5-13 to
 # V5-16.
 DS_HYBRID_ERC8441 = b"pq-stealth/hybrid-payment/v1"
-# WHY A ROW IS `provisional`, in one place because it was in three and they drifted.
-#
-# The distinction that is easy to lose: "agreed" means two INDEPENDENT implementations
-# converging in the wild — which is also how an unstated parameter masquerades as a
-# chosen constant. What exists for these rows is this project's implementation plus
-# a blinded re-derivation from this project's prose. Both are inside the project, so the
-# constant is still a proposal -- and saying "no implementation has agreed" would send a
-# reader looking for agreement that exists inside this project.
+# Why a row is `provisional`, stated once for every such row. A constant is agreed when
+# independent implementations outside this repository produce it. These rows have this
+# repository's implementation and a re-derivation from its specification, both inside the
+# repository, so the constant is a proposal.
 # The recipient of V5-14, V5-15 and V5-16, whose KEM key is an ACVP decapsulation case's. ACVP
 # gives that key only expanded, with no (d, z) behind it, so it cannot be an ERC-KKKK Section 3
 # tracking key; the rows give ss_pq so that an implementation holding seeds can start there.
@@ -123,14 +113,15 @@ ACVP_DK = "the expanded dk of NIST ACVP ML-KEM-encapDecap-FIPS203, decapsulation
 RECIPIENT_EXPANDED = ("V5-10's viewing key with the KEM key of ACVP decapsulation tcId {tc}. "
                       "ACVP gives that key only in expanded form, so an implementation that "
                       "holds keys as (d, z) seeds starts from the ss_pq given here")
-PROVISIONAL_WHY = ("NO OUTSIDE implementation has adopted it. This document's own implementation produces these bytes and an independent blinded re-derivation from the prose alone agreed on them, and neither is an outside party -- the constant is still a proposal")
+PROVISIONAL_WHY = ("no implementation outside this repository has adopted it: this repository's "
+                   "implementation and an independent re-derivation from the specification "
+                   "alone agree on these bytes, so the constant is a proposal")
 def plan_rows(root: Path) -> dict[str, list[tuple[str, str]]]:
     """{group: [(row id, claim cell), ...]} read off the plan, in document order.
 
     The claim cell rides along so the caller can classify the row: a struck-through claim
     (WITHDRAWN, SUPERSEDED) or a "no vector -- deliberately" reservation is a row a reader
-    should still see and a generator must neither emit nor report missing. Wave 1 never had
-    one in its groups, which is why this function returned bare ids for as long as it did.
+    should still see and a generator must neither emit nor report missing.
     """
     out: dict[str, list[tuple[str, str]]] = {}
     cur: str | None = None
@@ -247,7 +238,7 @@ def group_1() -> dict[str, dict]:
         "claim": "base = n - 1 is valid",
         "given": {"base": hx(n1)},
         "expect": {"offset": f"{vp.offset_scalar(n1):064x}"},
-        "wrong": {"note": "rejected -- an off-by-one in the bound loses a legitimate payment"},
+        "wrong": {"note": "rejected: an off-by-one in the bound loses a legitimate payment"},
     }
 
     tag = vp.view_tag(ss)
@@ -551,9 +542,9 @@ def channel_rows(t1: dict) -> dict[str, dict]:
 
     n_open = 33 + CT_BYTES
     lengths = (0, 1, 33, n_open)
-    v["V5-05"] = {"claim": "under schemeId 5 a memo is the only shape -- an empty "
-                           "ephemeralPubKey and a non-empty metadata -- and any other shape is "
-                           "a skip at the entry point, not an error",
+    v["V5-05"] = {"claim": "under schemeId 5 a memo, with an empty ephemeralPubKey and a "
+                           "non-empty metadata, is the only shape, and any other shape is a "
+                           "skip at the entry point, not an error",
                   "given": {"ephemeralPubKey_lengths": list(lengths),
                             "metadata_lengths": [0, 1, 57],
                             "ephemeralPubKeys": {str(n): hx(resized(epk + ct, n))
@@ -667,7 +658,7 @@ def channel_rows(t1: dict) -> dict[str, dict]:
     # V5-10..V5-16 -- a channel from a schemeId 3 payment (ERC-KKKK Sections 3 to 6).
     # ----------------------------------------------------------------------------------
     v["V5-10"] = {"claim": "the channel option's recipient keys are ERC-8441's, and key "
-                           "generation is deterministic in the seed -- the same 128 bytes "
+                           "generation is deterministic in the seed: the same 128 bytes "
                            "produce the same three outputs",
                   "given": {"keygen_seed": hx(keygen_seed),
                             "kem_seed_source": f"ML-KEM (d, z) of ACVP keygen tcId "
@@ -760,7 +751,7 @@ def channel_rows(t1: dict) -> dict[str, dict]:
                               "k_b": hx(channel_key(ss_ec, ss_pq, flipped, ct, viewing_pk_ec,
                                                     ek)),
                               "assertion": "different"},
-                   "wrong": {"note": "the same key -- the flipped point has the same "
+                   "wrong": {"note": "the same key: the flipped point has the same "
                                      "x-coordinate, so without epk in the IKM this is a "
                                      "replay with a different-looking opening"}}
 
@@ -844,7 +835,7 @@ def channel_rows(t1: dict) -> dict[str, dict]:
                                               spending_pt)
     k_r = channel_key(ss_ec, ss_pq_r, epk, ct_r, viewing_pk_ec, ek_r)
     announced_tag = bytes([tag3_r[0] ^ 0x01])
-    v["V5-15"] = {"claim": "a view-tag mismatch is a skip that opens nothing -- and "
+    v["V5-15"] = {"claim": "a view-tag mismatch is a skip that opens nothing, and "
                            "decapsulation does not fail",
                   "given": {"acvp_decapsulation_tcId": dc["tcId"],
                             "acvp_reason": dc["reason"],
@@ -869,9 +860,9 @@ def channel_rows(t1: dict) -> dict[str, dict]:
                              "outcome_with_derived_view_tag":
                                  "match at counter 0, and the channel is opened"},
                   "wrong": {"note": "opening a channel because decapsulation succeeded. It "
-                                    "always does -- ML-KEM rejects implicitly, which is what "
-                                    "this NIST case shows -- so such a scanner keeps one "
-                                    "channel for every schemeId 3 payment anyone publishes. "
+                                    "always does, since ML-KEM rejects implicitly, as this "
+                                    "NIST case shows, so such a scanner keeps one channel "
+                                    "for every schemeId 3 payment anyone publishes. "
                                     "Raising on the mismatch is the other error: announce() is "
                                     "permissionless, so an error path there is a scanner "
                                     "denial of service (ERC-KKKK Section 7)"}}
@@ -1104,10 +1095,12 @@ def channel_rows(t1: dict) -> dict[str, dict]:
         out = []
 
         def resolve(data: bytes) -> tuple[int, dict] | None:
-            for at, (block, entry) in enumerate(held):
-                if entry["epk"] == data[:33] and authenticates(entry, data[:33], data[33:]):
-                    return held.pop(at)
-            return None
+            """Every held announcement the data authenticates against is the same payment:
+            all are resolved, and the first block it was announced in is kept (Section 7)."""
+            found = [(b, e) for b, e in held
+                     if e["epk"] == data[:33] and authenticates(e, data[:33], data[33:])]
+            held[:] = [h for h in held if h not in found]
+            return min(found, key=lambda h: h[0]) if found else None
 
         for st in steps:
             item = st["item"]
@@ -1143,14 +1136,17 @@ def channel_rows(t1: dict) -> dict[str, dict]:
                     out.append(f"match at counter 0, channel opened, rescan from block "
                                f"{found[0]}")
             elif item == "calldata form":
+                # Its epk || ct is tried against the held announcements first, so a payment
+                # held since an earlier block rescans from that block, not this one.
                 assert authenticates(held_forms["honest"], epk, ct_v)
-                opened_now = k_v not in channels
-                channels.setdefault(k_v, {"matched": {0}})
-                text = ("match at counter 0, channel opened" if opened_now
-                        else "skip: the channel is already open")
-                if resolve(epk + ct_v) is not None:
-                    text += ", and the held announcement is resolved"
-                out.append(text)
+                found = resolve(epk + ct_v)
+                if k_v in channels:
+                    out.append("skip: the channel is already open"
+                               + (", and the held announcement is resolved" if found else ""))
+                    continue
+                channels[k_v] = {"matched": {0}}
+                out.append("match at counter 0, channel opened"
+                           + (f", rescan from block {found[0]}" if found else ""))
             elif item == "verified blob":
                 named = [(b, e) for b, e in held if e["vh"] == vh]
                 held[:] = [(b, e) for b, e in held if e["vh"] != vh]
@@ -1178,9 +1174,11 @@ def channel_rows(t1: dict) -> dict[str, dict]:
                           {"item": "memo at counter 1"},
                           {"item": "delivered", "data": "epk_ct"},
                           {"item": "memo at counter 1"},
-                          {"item": "calldata form"}],
+                          {"item": "calldata form", "block": 160}],
         "announced_again_in_calldata": [unavailable("honest", 100),
-                                        {"item": "calldata form"},
+                                        {"item": "memo at counter 1"},
+                                        {"item": "calldata form", "block": 150},
+                                        {"item": "memo at counter 1"},
                                         {"item": "delivered", "data": "epk_ct"}],
         "wrong_data": [unavailable("lie", 100),
                        {"item": "delivered", "data": "epk_ct"},
@@ -1191,6 +1189,7 @@ def channel_rows(t1: dict) -> dict[str, dict]:
     }
     results = {name: recovery(steps) for name, steps in sequences.items()}
     assert results["late_delivery"][0][2].endswith("rescan from block 100")
+    assert results["announced_again_in_calldata"][0][2].endswith("rescan from block 100")
     assert results["wrong_data"][1] == 1
     v["VB-05"] = {"claim": "a held announcement reports nothing until data delivered for it "
                            "authenticates under ERC-8441's match: epk || ct from anyone, the "
@@ -1221,9 +1220,11 @@ def channel_rows(t1: dict) -> dict[str, dict]:
                   "wrong": {"note": "reporting a held announcement as a payment, or as no "
                                     "payment, before anything authenticates; dropping it when "
                                     "delivered data fails to authenticate, which lets anyone "
-                                    "who sends wrong data first cancel the recovery; or "
+                                    "who sends wrong data first cancel the recovery; "
                                     "reporting the payment again when the calldata form and "
-                                    "the delivered data both arrive"}}
+                                    "the delivered data both arrive; or scanning the "
+                                    "channel's memos only from the calldata form's block, "
+                                    "which misses the memo sent after the blob form"}}
     return v
 
 
@@ -1368,8 +1369,8 @@ def main(argv: list[str]) -> int:
             built_by[builder] = builder(t1) if builder else {}
         built = built_by[builder]
         # `slots` are the rows that are fixtures. Reporting a withdrawn or reserved row as
-        # missing would demand a fixture for a requirement that no longer exists; emitting
-        # one would resurrect it.
+        # missing would demand a fixture for a requirement the plan does not make; emitting
+        # one would make it.
         slots = [rid for rid, cell in want if not not_a_fixture(cell)]
         skipped_rows.extend(f"Section{g} {rid}" for rid, cell in want if not_a_fixture(cell))
         body: dict[str, dict] = {}
@@ -1379,9 +1380,8 @@ def main(argv: list[str]) -> int:
                 emitted += 1
             else:
                 missing.append(f"Section{g} {rid}")
-        # The plan is the authority on the row set, so a slot the plan lists and this file does
-        # not build is a FINDING rather than a silent omission -- which is the whole reason the
-        # ids are read off the plan instead of written here.
+        # The plan is the authority on the row set: a slot the plan lists and this file does
+        # not build is a finding, not a silent omission.
         f = dest / f"section-{g.replace('.', '_')}.json"
         blob = (json.dumps({"section": f"Section{g}", "vectors": body},
                            indent=2) + "\n").encode("utf-8")
@@ -1445,13 +1445,9 @@ def main(argv: list[str]) -> int:
             entry["rows_withdrawn_or_reserved"] = len(want) - len(slots)
         manifest[f.name] = entry
 
-    # THE MANIFEST IS REPLACED, NOT MERGED, and that is a change from when this generator
-    # ran one wave at a time. Then, a run rebuilt part of the set and had to carry the rest
-    # of the committed manifest over or it would name fewer files than ship. Now every run
-    # builds every group, so a carried-over entry can only be one thing: a file that has
-    # stopped shipping, still named. That is not hypothetical -- entries for two files from
-    # an earlier layout outlived both files, and `--check` passed anyway, because it verifies
-    # the files that are present rather than the names that are listed.
+    # The manifest is replaced, not merged. Every run builds every group, so an entry carried
+    # over from the committed manifest could only name a file that does not ship, and
+    # `--check` verifies the files that are present, not the names that are listed.
     # Sorted by file name so the byte order does not depend on iteration order.
     mf = dest / "manifest.json"
     merged: dict[str, dict] = dict(manifest)
@@ -1459,17 +1455,17 @@ def main(argv: list[str]) -> int:
     # carry one: a single-scheme export drops the conformance crate, and a `_what` naming it
     # unconditionally would point a reader at a package their tree does not contain. What is
     # true in every tree is the generator's own `--check`.
-    man = (json.dumps({"_what": "sha256 per emitted file. the conformance runner verifies "
+    man = (json.dumps({"_what": "sha256 per emitted file. The conformance runner verifies "
                                 "these where a tree carries one, and `gen_vectors.py --check` "
                                 "re-derives every rebuildable row from the specification "
-                                "either way -- fixture/manifest CONSISTENCY, not adversarial "
-                                "integrity: this manifest lives in the same tree as the "
-                                "fixtures, so an editor who changes a fixture can rehash it "
-                                "here in the same commit. What it catches is the accidental "
-                                "or incomplete edit. Protection against deliberate oracle "
-                                "replacement comes from provenance -- the committed "
-                                "generator, the blinded re-derivation, the NIST-oracled "
-                                "rows.",
+                                "either way. The manifest checks that fixtures and hashes "
+                                "agree, not that the fixtures are honest: it lives in the "
+                                "same tree, so whoever changes a fixture can rehash it in "
+                                "the same commit. It catches an accidental or incomplete "
+                                "edit. Against a deliberately replaced oracle the "
+                                "protection is provenance: the committed generator, the "
+                                "independent re-derivation, and the rows checked against "
+                                "NIST's cases.",
                        "tier1_source": t1["sources"],
                        "files": dict(sorted(merged.items()))}, indent=2)
            + "\n").encode("utf-8")

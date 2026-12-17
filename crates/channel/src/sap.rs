@@ -191,7 +191,8 @@ impl Memo {
 // ------------------------------------------------------------------------------------------
 
 /// A channel as its SENDER holds it. Cannot be scanned with. §6.
-#[derive(Clone)]
+///
+/// Not `Clone`: two copies of one counter would use each counter twice (§4).
 pub struct SenderChannel {
     pub(crate) k_pairwise: Zeroizing<Bytes32>,
     /// The recipient's spending point, which every memo pays.
@@ -222,23 +223,47 @@ impl SenderChannel {
         &self.k_pairwise
     }
 
-    /// Derive the next memo and consume its counter. §4.
+    /// Derive the next memo and consume its counter, if a scanner's window is sure to find it.
+    /// §4.
+    ///
+    /// `included` is the highest counter on the channel whose memo is in a finalized block, 0
+    /// if none, and `unconfirmed` the lowest counter whose memo was sent and may still be
+    /// included, if any. Both come from the chain, not from this record. The memo at counter
+    /// `i` is derived only if `i ≤ included + L` and `i < unconfirmed + L`, with `L` =
+    /// [`SCAN_LOOKAHEAD`], as §4, item 3 requires. Otherwise the result is [`None`], and the
+    /// counter stays unused: the sender waits for a memo to be finalized, or opens a new
+    /// channel.
     ///
     /// A counter whose offset fails §1's range check is skipped, as §4 requires, and the
     /// next one is used.
     ///
     /// # Errors
     ///
-    /// [`Error::CounterExhausted`] if the counter would reach 2¹²⁸ − 1.
-    pub fn pay(&mut self) -> Result<Memo, Error> {
+    /// [`Error::Malformed`] if `included` or `unconfirmed` is not below the next counter, or
+    /// `unconfirmed` is 0. [`Error::CounterExhausted`] if the counter would reach 2¹²⁸ − 1.
+    pub fn pay(
+        &mut self,
+        included: u128,
+        unconfirmed: Option<u128>,
+    ) -> Result<Option<Memo>, Error> {
+        let next = self.counter.next();
+        if included >= next || unconfirmed.is_some_and(|p| p == 0 || p >= next) {
+            return Err(Error::Malformed);
+        }
+        let lookahead = SCAN_LOOKAHEAD as u128;
+        let top = unconfirmed.map_or(u128::MAX, |p| p.saturating_add(lookahead - 1));
+        let top = top.min(included.saturating_add(lookahead));
         loop {
+            if self.counter.next() > top {
+                return Ok(None);
+            }
             let counter = self.counter.take()?;
             match payment_at(&self.k_pairwise, counter, &self.spending) {
                 Ok((view_tag, stealth_address)) => {
-                    return Ok(Memo {
+                    return Ok(Some(Memo {
                         view_tag,
                         stealth_address,
-                    });
+                    }));
                 }
                 Err(Error::NoValidScalar) => continue,
                 Err(other) => return Err(other),
@@ -277,11 +302,11 @@ impl SenderChannel {
         if bytes.len() != SENDER_RECORD_BYTES || bytes[0] != ROLE_SENDER {
             return Err(Error::Malformed);
         }
-        let k: Bytes32 = bytes[1..33].try_into().map_err(|_| Error::Malformed)?;
+        let k = Zeroizing::new(bytes[1..33].try_into().map_err(|_| Error::Malformed)?);
         let spending = pqsa_ec::decode_point(&bytes[33..RECORD_PREFIX_BYTES])?;
         let counter = Counter::from_bytes(&bytes[RECORD_PREFIX_BYTES..])?;
         Ok(Self {
-            k_pairwise: Zeroizing::new(k),
+            k_pairwise: k,
             spending,
             counter,
         })
@@ -406,18 +431,20 @@ impl ScannerChannel {
     ///
     /// # Errors
     ///
-    /// [`Error::Malformed`] on a wrong role or length, an invalid point, or a window record
-    /// [`Window::from_bytes`] refuses: a lookahead outside `1..=`[`SCAN_LOOKAHEAD_MAX`]
-    /// (checked before anything is allocated), or a bitmap that does not mark `high` matched or
-    /// marks a counter below 0.
+    /// [`Error::Malformed`] on a wrong role or length, an invalid point, a window record
+    /// [`Window::from_bytes`] refuses, or a lookahead below [`SCAN_LOOKAHEAD`], which §5
+    /// requires every scanner to try.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
         if bytes.len() < RECORD_PREFIX_BYTES + WINDOW_HEADER_BYTES || bytes[0] != ROLE_SCANNER {
             return Err(Error::Malformed);
         }
-        let k: Bytes32 = bytes[1..33].try_into().map_err(|_| Error::Malformed)?;
+        let k = Zeroizing::new(bytes[1..33].try_into().map_err(|_| Error::Malformed)?);
         let spending = pqsa_ec::decode_point(&bytes[33..RECORD_PREFIX_BYTES])?;
         let window = Window::from_bytes(&bytes[RECORD_PREFIX_BYTES..])?;
-        Ok(Self::new(Zeroizing::new(k), spending, window))
+        if window.lookahead() < SCAN_LOOKAHEAD {
+            return Err(Error::Malformed);
+        }
+        Ok(Self::new(k, spending, window))
     }
 }
 

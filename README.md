@@ -31,15 +31,17 @@ A classical announcement of 34 B with no zero byte costs 28,313 gas, so an openi
 
 A channel runs one way: two parties who pay each other use one channel each way, with independent keys.
 
-ERC-WWWW Section 2 lists what a key source has to guarantee: both parties hold the same key and the recipient's spending key, only they and whoever they delegate to can derive the key, the key is independent of every other secret, the sender knows the recipient scans the channel, and the recipient can recover the key. A key agreed in person meets this, and so does ERC-KKKK's channel option.
+ERC-WWWW Section 2 lists what a key source has to guarantee: both parties hold the same key and the recipient's spending key, only they and whoever they delegate to can derive the key, the key is independent of every other secret, the sender knows the recipient scans the channel and still uses that spending key, and the recipient can recover the key. A key agreed in person meets this, and so does ERC-KKKK's channel option.
 
 Under the channel option the opening is an ERC-8441 payment, byte for byte, and nothing onchain marks it as an opening. Both sides derive the channel key from the payment's own hybrid exchange under a separate domain separator, which costs a scanner one hash per matched payment and a sender one hash per payment.
+
+A sender sends its first memo only once the opening is in a finalized block, and keeps every memo within 20 counters of its last finalized memo and of any memo still pending, so the scanner's window always finds it. When a recipient registers new keys, e.g. after a key leaked or to end a delegation, each sender stops using its channel and its next payment opens a new one under the new keys.
 
 ## Blobs
 
 Under ERC-BBBB the blob form is the same ERC-8441 payment, under the same keys and domain separators, and it opens the same channel if the recipient also takes ERC-KKKK's option. Only the announcement's `ephemeralPubKey` changes, to name the ciphertext in a blob of the same block.
 
-A blob is pruned after about 18 days. A scanner that cannot obtain a blob holds the announcement and reports nothing for it, until anyone delivers the ciphertext and it authenticates against the announced address. The cheapest recovery is the sender sending `epk ‖ ct` again out of band. Announcing the calldata form of the same payment again also works, but links the two announcements onchain.
+A blob is pruned after about 18 days. A scanner that cannot obtain a blob holds the announcement and reports nothing for it, until anyone delivers the ciphertext and it authenticates against the announced address. The cheapest recovery is the sender sending `epk ‖ ct` again out of band. Announcing the calldata form of the same payment again also works, but links the two announcements onchain. Either way the scanner scans the channel's memos from the block of the blob form, not of the later delivery.
 
 ## Status
 
@@ -102,6 +104,8 @@ python3 harness/bench.py all --check
 Secrets:
 - owned seeds, shared secrets, channel keys and offsets use `zeroize::Zeroizing`, and spending keys use `secrecy::SecretBox<[u8; 32]>`. Signer input is borrowed with `pqsa_channel::sap::spend_key_bytes(&key)`
 - persisted channel records (`sap::SenderChannel::to_bytes`, `sap::ScannerChannel::to_bytes`) are secret and returned as `Zeroizing<Vec<u8>>`, and a unit test pins their bytes. The aggregate secret types redact their `Debug` output
+
+Counters: `SenderChannel::pay` takes the highest counter whose memo is finalized and the lowest one still pending, both read from the chain, and returns `None` rather than a memo the scanner's window could miss. `SenderChannel` is not `Clone`, since two copies of one counter would use each counter twice.
 
 Roles: `SenderChannel` and `ScannerChannel` are separate types with no conversion between them, and each persisted record starts with a role byte that the other type refuses. Hence a wallet that both sends and receives cannot report its own memos as incoming payments.
 

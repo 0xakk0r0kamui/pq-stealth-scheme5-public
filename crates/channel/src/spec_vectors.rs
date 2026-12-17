@@ -395,7 +395,8 @@ fn v5_02_memos_start_at_counter_1() {
             sender.next_counter(),
             u128::from(u64_field(want, "counter"))
         );
-        let (a, e, md) = sender.pay().unwrap().to_bytes();
+        let included = sender.next_counter() - 1;
+        let (a, e, md) = sender.pay(included, None).unwrap().unwrap().to_bytes();
         assert_eq!(encode(&a), s(want, "stealthAddress"));
         assert_eq!(encode(&e), s(want, "ephemeralPubKey"));
         assert_eq!(encode(&md), s(want, "metadata"));
@@ -1123,15 +1124,25 @@ fn vb_05_held_announcements_and_their_recovery() {
                     }
                 }
                 "calldata form" => {
-                    let mut text = match r.admit(&mut book, &calldata) {
-                        Some(m) => format!("match at counter {}, channel opened", m.counter),
-                        None => "skip: the channel is already open".to_owned(),
-                    };
+                    // As blob::admit_calldata: the held announcements first, so a payment held
+                    // since an earlier block rescans from there.
                     let (_, epk_ct, _) = calldata.to_bytes();
-                    if held.deliver(&epk_ct, |op| r.matches(op)).is_some() {
-                        text += ", and the held announcement is resolved";
+                    match held.deliver(&epk_ct, |op| r.matches(op)) {
+                        Some((h, m)) if book.open(&m.channel_key, r.spending) => {
+                            assert!(h.block < u64_field(step, "block"));
+                            format!(
+                                "match at counter {}, channel opened, rescan from block {}",
+                                m.counter, h.block
+                            )
+                        }
+                        Some(_) => "skip: the channel is already open, and the held \
+                                    announcement is resolved"
+                            .to_owned(),
+                        None => match r.admit(&mut book, &calldata) {
+                            Some(m) => format!("match at counter {}, channel opened", m.counter),
+                            None => "skip: the channel is already open".to_owned(),
+                        },
                     }
-                    text
                 }
                 "verified blob" => {
                     let vh = held.iter().next().unwrap().announcement.versioned_hash;
