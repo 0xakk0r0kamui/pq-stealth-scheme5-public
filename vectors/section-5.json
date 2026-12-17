@@ -439,7 +439,8 @@
                 "item": "memo at counter 1"
               },
               {
-                "item": "calldata form"
+                "item": "calldata form",
+                "block": 160
               }
             ]
           },
@@ -452,7 +453,14 @@
                 "block": 100
               },
               {
-                "item": "calldata form"
+                "item": "memo at counter 1"
+              },
+              {
+                "item": "calldata form",
+                "block": 150
+              },
+              {
+                "item": "memo at counter 1"
               },
               {
                 "item": "delivered",
@@ -516,7 +524,9 @@
             "name": "announced_again_in_calldata",
             "outcomes": [
               "held unresolved, nothing reported",
-              "match at counter 0, channel opened, and the held announcement is resolved",
+              "skip: no open channel",
+              "match at counter 0, channel opened, rescan from block 100",
+              "match at counter 1",
               "skip: authenticates against nothing held"
             ],
             "held_after": 0
@@ -542,7 +552,7 @@
         ]
       },
       "wrong": {
-        "note": "reporting a held announcement as a payment, or as no payment, before anything authenticates; dropping it when delivered data fails to authenticate, which lets anyone who sends wrong data first cancel the recovery; or reporting the payment again when the calldata form and the delivered data both arrive"
+        "note": "reporting a held announcement as a payment, or as no payment, before anything authenticates; dropping it when delivered data fails to authenticate, which lets anyone who sends wrong data first cancel the recovery; reporting the payment again when the calldata form and the delivered data both arrive; or scanning the channel's memos only from the calldata form's block, which misses the memo sent after the blob form"
       }
     }
   }

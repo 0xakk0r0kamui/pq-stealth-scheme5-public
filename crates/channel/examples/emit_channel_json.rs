@@ -64,7 +64,10 @@ fn main() {
             other => break other.expect("fixture opening"),
         }
     };
-    let memo = channel.pay().expect("fixture memo");
+    let memo = channel
+        .pay(0, None)
+        .expect("fixture memo")
+        .expect("counter 1 is inside the window");
 
     let scanner = scheme3::bind(&tracking, &meta).expect("fixture scanner binding");
     let mut book = ScannerChannels::default();

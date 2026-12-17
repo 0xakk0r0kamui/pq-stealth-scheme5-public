@@ -1,5 +1,5 @@
 {
-  "_what": "sha256 per emitted file. the conformance runner verifies these where a tree carries one, and `gen_vectors.py --check` re-derives every rebuildable row from the specification either way -- fixture/manifest CONSISTENCY, not adversarial integrity: this manifest lives in the same tree as the fixtures, so an editor who changes a fixture can rehash it here in the same commit. What it catches is the accidental or incomplete edit. Protection against deliberate oracle replacement comes from provenance -- the committed generator, the blinded re-derivation, the NIST-oracled rows.",
+  "_what": "sha256 per emitted file. The conformance runner verifies these where a tree carries one, and `gen_vectors.py --check` re-derives every rebuildable row from the specification either way. The manifest checks that fixtures and hashes agree, not that the fixtures are honest: it lives in the same tree, so whoever changes a fixture can rehash it in the same commit. It catches an accidental or incomplete edit. Against a deliberately replaced oracle the protection is provenance: the committed generator, the independent re-derivation, and the rows checked against NIST's cases.",
   "tier1_source": {
     "ML-KEM-keyGen-FIPS203": {
       "url": "https://raw.githubusercontent.com/usnistgov/ACVP-Server/c719d09ba78c58c8a2083f0967c23fafb2e088bc/gen-val/json-files/ML-KEM-keyGen-FIPS203/internalProjection.json",
@@ -16,12 +16,12 @@
   },
   "files": {
     "section-1.json": {
-      "sha256": "a44f202dac2fbcb321d5dd3c70b817aef39fa2f232ebaa363c895515efa331f1",
+      "sha256": "7f1f25e2e92bb124068b453b11f0fc03ed72a811e28a628e8cbd6e5097d4293a",
       "rows_in_plan": 6,
       "rows_present": 6
     },
     "section-2.json": {
-      "sha256": "c5e60c1e1efb0c9a8f7f98e61831a9727d2f9a2cdc52239ccf2ad38980fee9fc",
+      "sha256": "9e3eb21393b70cb7cd6ac724d225fef5b4e0ca55079f87ff35d3db935c7c7268",
       "rows_in_plan": 6,
       "rows_present": 6
     },
@@ -31,12 +31,12 @@
       "rows_present": 2
     },
     "section-4.json": {
-      "sha256": "6dc312d530d515830da16bcc408ddfbc23c57f63a82750b8e59b1f283a7a53fe",
+      "sha256": "0fe5a1ffc9b617babe6fa964fcf4871fcda2b7402d33d9a5f6b12b99a51c8a91",
       "rows_in_plan": 11,
       "rows_present": 11
     },
     "section-5.json": {
-      "sha256": "3e02f2e39db1ba8a946b749bc4db2a05260174921596d7454c29fd4cd7991234",
+      "sha256": "3cbc2e08d73357108dc05422ee5992cee69618c4b416cd2fd06526c6c3c81b8a",
       "rows_in_plan": 5,
       "rows_present": 5
     }

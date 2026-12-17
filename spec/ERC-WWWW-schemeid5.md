@@ -150,11 +150,13 @@ For every key source, the following MUST hold:
    such as the payment secret of a payment that carried the key exchange, nor give one.
    Two channels MUST have independent keys,
    and one key MUST NOT serve two channels, including the two directions between the same parties.
-4. **Consent.** A sender MUST NOT send a memo on a channel unless it knows that the recipient scans that channel for memos.
+4. **Consent.** A sender MUST NOT send a memo on a channel unless it knows that the recipient scans that channel for memos,
+   and that `spending_pk` is still the recipient's spending key.
    The key source specifies how the sender knows this:
-   under ERC-KKKK the recipient registers an option,
+   under ERC-KKKK the recipient registers an option and keeps the keys the channel was opened to,
    and two parties who agree a key out of band agree on this at the same time.
-   A memo on a channel nobody scans is a lost payment.
+   A memo on a channel nobody scans is a lost payment,
+   and so may be a memo to a spending key the recipient has replaced, e.g., because it leaked.
 5. **Recovery.** A key source SHOULD let the recipient recover `k_pairwise` if it loses its state,
    for example by recomputing it from its own keys and data that stays retrievable.
    Otherwise a recipient who loses the key loses every memo on the channel, unless the sender pays again.
@@ -201,9 +203,15 @@ The sender MAY append ERC-5564's token metadata after the view tag.
    which links the two payments on-chain and puts both on one key.
 2. A sender MUST persist the next unused counter before it sends the memo that uses it,
    so that a crash cannot lead it to reuse a counter.
-   A counter persisted but never sent leaves a gap, which the scanner's window absorbs (Section 5).
-3. If `H(ss_i)` fails (Section 1), the sender skips counter `i` and uses `i + 1`.
-4. A counter MUST be less than 2^128 - 1, so that the next counter still fits in 16 bytes.
+   A counter persisted but never sent leaves a gap, which the scanner's window absorbs within item 3's bound (Section 5).
+3. A sender MUST NOT send the memo at counter `i` unless `i ≤ f + SCAN_LOOKAHEAD`,
+   where `f` is the highest counter whose memo is in a finalized block, 0 if none is,
+   and `i < p + SCAN_LOOKAHEAD` for every counter `p` whose memo it sent and that may still be included.
+   Otherwise a scanner can miss memo `i` if the memos above `f` never land,
+   or miss memo `p` if `i` lands first.
+   A sender at this bound waits for its memos to be finalized, or establishes a new channel.
+4. If `H(ss_i)` fails (Section 1), the sender skips counter `i` and uses `i + 1`.
+5. A counter MUST be less than 2^128 - 1, so that the next counter still fits in 16 bytes.
 
 A sender MAY keep more than one channel to the same recipient.
 A sender that loses a channel's state, or may have, MUST NOT guess its counter,
@@ -341,7 +349,8 @@ ERC-KKKK and [ERC-BBBB](./eip-BBBB.md) use its [ERC-6538](./eip-6538.md) slot fo
 | announced `stealthAddress` differs from the derived address | skip |
 | memo matching no counter in any channel's window | skip |
 | a key for a channel the scanner already holds | nothing changes (Section 6) |
-| the sender does not know that the recipient scans the channel | no memo (Section 2, item 4) |
+| the sender does not know that the recipient scans the channel, or uses `spending_pk` | no memo (Section 2, item 4) |
+| the next counter is past item 3's bound | no memo yet: the sender waits, or establishes a new channel (Section 4) |
 | a sender's counter would repeat or reach 2^128 - 1 | error, at the sender (Section 4) |
 
 A memo that matches no window can be a memo to someone else,
@@ -378,7 +387,8 @@ A counter in each memo would show every observer the position of each payment in
 and the age of a channel from a large counter.
 Both sides derive the counter instead.
 Hence a scanner has to try a window of counters,
-and misses the memos of a sender that skips more than `SCAN_LOOKAHEAD` counters until it recovers (Section 6).
+and a sender keeps every memo inside it (Section 4, item 3).
+A sender that pays faster than its memos are finalized reaches that bound, and waits or opens a second channel.
 `SCAN_LOOKAHEAD` is fixed at 20, as BIP 44 fixes its gap limit at 20,
 because implementations have to agree on it.
 Each counter in a window costs two SHA-256 calls, one for `ss_c` and one for its view tag,
@@ -608,6 +618,8 @@ A sender that reuses a counter repeats a stealth address,
 which links two payments on-chain and puts both on one key (Section 4).
 A sender that loses its counter and guesses too high is missed by scanners until they recover,
 and one that guesses too low reuses a counter.
+A sender that leaves more than `SCAN_LOOKAHEAD` counters unused, or runs that far ahead of a memo still to be included, is missed in the same way,
+which Section 4, item 3 rules out.
 The recipient cannot detect either in time to warn the sender.
 Hence a sender that may have lost state establishes a new channel,
 and persists the counter before each memo.

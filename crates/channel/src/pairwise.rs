@@ -241,8 +241,9 @@ impl Window {
     /// # Errors
     ///
     /// [`Error::Malformed`] on a wrong length, a lookahead outside `1..=`[`SCAN_LOOKAHEAD_MAX`]
-    /// (checked before anything is allocated), or a bitmap that does not mark `high` matched or
-    /// marks a counter below 0.
+    /// (checked before anything is allocated), `high` = 2¹²⁸ − 1, which no sender uses (§4), or
+    /// a bitmap that does not mark `high` matched, marks a counter below 0, or leaves counter 0
+    /// unmatched inside the band.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
         if bytes.len() < WINDOW_HEADER_BYTES {
             return Err(Error::Malformed);
@@ -257,7 +258,8 @@ impl Window {
                 .try_into()
                 .map_err(|_| Error::Malformed)?,
         ) as usize;
-        if !(1..=SCAN_LOOKAHEAD_MAX).contains(&lookahead)
+        if high == u128::MAX
+            || !(1..=SCAN_LOOKAHEAD_MAX).contains(&lookahead)
             || bytes.len() != WINDOW_HEADER_BYTES + lookahead.div_ceil(8)
         {
             return Err(Error::Malformed);
@@ -275,7 +277,7 @@ impl Window {
                 _ => return Err(Error::Malformed),
             }
         }
-        if !matched.contains(&high) {
+        if !matched.contains(&high) || (high < lookahead as u128 && !matched.contains(&0)) {
             return Err(Error::Malformed);
         }
         Self::new(high, matched, lookahead)
@@ -352,11 +354,17 @@ mod tests {
         no_high[WINDOW_HEADER_BYTES] = 0;
         let mut below_zero = good.clone();
         below_zero[WINDOW_HEADER_BYTES] |= 0b10;
+        let mut top = good.clone();
+        top[..COUNTER_BYTES].fill(0xff);
+        let mut no_zero = good.clone();
+        no_zero[COUNTER_BYTES - 1] = 1;
         for bad in [
             &good[..WINDOW_HEADER_BYTES - 1],
             &short,
             &no_high,
             &below_zero,
+            &top,
+            &no_zero,
         ] {
             assert_eq!(Window::from_bytes(bad), Err(Error::Malformed));
         }

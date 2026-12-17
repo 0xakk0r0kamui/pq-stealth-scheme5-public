@@ -89,7 +89,7 @@
       }
     },
     "V5-05": {
-      "claim": "under schemeId 5 a memo is the only shape -- an empty ephemeralPubKey and a non-empty metadata -- and any other shape is a skip at the entry point, not an error",
+      "claim": "under schemeId 5 a memo, with an empty ephemeralPubKey and a non-empty metadata, is the only shape, and any other shape is a skip at the entry point, not an error",
       "given": {
         "ephemeralPubKey_lengths": [
           0,

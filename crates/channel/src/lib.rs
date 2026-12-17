@@ -53,7 +53,8 @@
 //! // Sender: the recipient opted into channels, so its schemeId 3 payment opens one.
 //! assert!(scheme3::Options::read(&entry).channel);
 //! let (opening, mut channel) = scheme3::open_random(&meta)?;
-//! let memo = channel.pay()?;
+//! // Once the opening is in a finalized block, counter 0 is the highest one included.
+//! let memo = channel.pay(0, None)?.expect("counter 1 is inside the window");
 //!
 //! // Recipient: bind the tracking key once, then scan.
 //! let scanner = scheme3::bind(&tracking, &meta)?;
@@ -69,7 +70,8 @@
 //! let shared = Zeroizing::new([0x42; 32]);
 //! let mut direct = sap::SenderChannel::new(shared.clone(), scanner.spending());
 //! book.open(&shared, scanner.spending());
-//! assert_eq!(book.match_memo(&direct.pay()?).expect("ours").counter, 1);
+//! let memo = direct.pay(0, None)?.expect("counter 1 is inside the window");
+//! assert_eq!(book.match_memo(&memo).expect("ours").counter, 1);
 //! # Ok(())
 //! # }
 //! ```
