@@ -263,7 +263,7 @@ a key it already holds, given again, changes nothing,
 and MUST NOT reset the channel's `h` or matched counters.
 
 **Late keys.** A scanner can obtain a key after memos on it were published,
-for example from an ERC-KKKK opening delivered again (ERC-KKKK Section 11), or from a backup.
+for example from an ERC-KKKK opening whose ciphertext was delivered again (ERC-KKKK Section 6), or from a backup.
 A scanner that adds a channel MUST then scan the memos published since the earliest point a memo on it could have been,
 which the key source states (for ERC-KKKK, the opening's block),
 in the order they were published, with the window of Section 5.
@@ -327,7 +327,7 @@ A scanner MUST skip a `schemeId` 5 announcement whose `ephemeralPubKey` is not e
 or whose `metadata` is empty (Section 9).
 A scanner MUST process each announcement only under the rules of the `schemeId` it carries.
 `schemeId` 5 has no registry entry of its own;
-ERC-KKKK uses its [ERC-6538](./eip-6538.md) slot for the options a recipient takes under ERC-8441.
+ERC-KKKK and [ERC-BBBB](./eip-BBBB.md) use its [ERC-6538](./eip-6538.md) slot for the options a recipient takes under ERC-8441.
 
 ### 9. Errors and skips
 
@@ -377,7 +377,7 @@ Memos therefore start at counter 1, whatever the key source, so the window rules
 A counter in each memo would show every observer the position of each payment in its channel,
 and the age of a channel from a large counter.
 Both sides derive the counter instead.
-As a result, a scanner has to try a window of counters,
+Hence a scanner has to try a window of counters,
 and misses the memos of a sender that skips more than `SCAN_LOOKAHEAD` counters until it recovers (Section 6).
 `SCAN_LOOKAHEAD` is fixed at 20, as BIP 44 fixes its gap limit at 20,
 because implementations have to agree on it.
@@ -429,7 +429,7 @@ A scanner thus derives an address only for the counters in a window whose tag ma
 
 Announcements are event logs and calldata, which are history, not state.
 `schemeId` 5 adds no state of its own.
-A key source may: ERC-KKKK adds one storage slot to a recipient's ERC-8441 registration.
+A key source may add some: ERC-KKKK's options entry is one storage slot in the ERC-6538 registry.
 
 ### Cost
 

@@ -1,7 +1,7 @@
 //! Deterministic fixture for the gas benchmarks: a recipient's schemeId 3 meta-address and its
-//! options entry under schemeId 5 (ERC-KKKK §2, both options), then one channel: the schemeId 3
-//! payment that opens it (counter 0) and its first memo (counter 1), each with the one-time key
-//! that spends it.
+//! options entry under schemeId 5 (ERC-KKKK and ERC-BBBB §2, both options), then one channel:
+//! the schemeId 3 payment that opens it (counter 0) and its first memo (counter 1), each with
+//! the one-time key that spends it.
 //!
 //! The keys and seeds are fixed demonstration values, so this prints REAL private keys for
 //! the demonstration recipient. Never fund them anywhere but a local node.

@@ -280,7 +280,7 @@ def main() -> int:
     rc, out = run(tree(plan_of(**only(**{"4": ["VB-01"], "5": ["VB-01"]}))))
     case("a VB id listed in two sections exits 1", rc, 1)
 
-    print("\nthe options entry, from ERC-KKKK Section 2's prose")
+    print("\nthe options entry, from Section 2's prose in ERC-KKKK and ERC-BBBB")
     case("one byte reads bit by bit",
          [gv.options_read(bytes([b])) for b in (0x01, 0x02, 0x03)],
          [{"channel": True, "blob": False}, {"channel": False, "blob": True},

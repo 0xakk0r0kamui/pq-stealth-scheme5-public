@@ -1,6 +1,6 @@
 """Real deterministic schemeId 5 fixture produced by the Rust implementation: a recipient's
-schemeId 3 meta-address and schemeId 5 options entry (ERC-KKKK Section 2), then one channel's
-opening (a schemeId 3 payment, counter 0) and first memo (counter 1)."""
+schemeId 3 meta-address and schemeId 5 options entry (Section 2 of ERC-KKKK and ERC-BBBB),
+then one channel's opening (a schemeId 3 payment, counter 0) and first memo (counter 1)."""
 
 from __future__ import annotations
 
@@ -120,7 +120,7 @@ def generate() -> Fixture:
         body["registry_entry"], "registry_entry", derive_sizes.META["schemeId 5"][0]
     )
     # Checked here, apart from the Rust that made it: the entry opts into both options, the
-    # channel (0x01) and the blob form (0x02), and sets no other bit (ERC-KKKK Section 2).
+    # channel (0x01) and the blob form (0x02), and sets no other bit (Section 2 of either ERC).
     if registry_entry != b"\x03":
         raise RuntimeError("fixture options entry is not the channel and blob options")
     return Fixture(

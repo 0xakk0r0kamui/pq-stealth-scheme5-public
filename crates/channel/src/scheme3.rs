@@ -1,7 +1,7 @@
 //! ERC-8441 options: a channel from every schemeId 3 payment, and the recipient's opt-in.
 //!
-//! Specified by `spec/ERC-KKKK-erc8441-options.md`, Sections 2 to 6. A bare section number in
-//! this module is that document's; [`crate::blob`] has the blob form, Sections 7 to 11.
+//! Specified by `spec/ERC-KKKK-erc8441-channels.md`, Sections 2 to 6. A bare section number in
+//! this module is that document's; [`crate::blob`] has the blob form, ERC-BBBB.
 //!
 //! An ERC-8441 sender encapsulates to the recipient's ML-KEM-1024 key and combines the KEM and
 //! ECDH secrets into its payment secret under `"pq-stealth/hybrid-payment/v1"`. The channel
@@ -65,8 +65,8 @@ const RANDOM_DRAWS: usize = 64;
 /// The options-entry bit for the channel option: the recipient opens a channel from every
 /// schemeId 3 payment it matches, and scans schemeId 5 memos on it. §2.
 pub const OPTION_CHANNEL: u8 = 0x01;
-/// The options-entry bit for the blob option: the recipient reads schemeId 3 payments in the
-/// blob form ([`crate::blob`]). §2.
+/// The options-entry bit for the blob option, which ERC-BBBB defines: the recipient reads
+/// schemeId 3 payments in the blob form ([`crate::blob`]). §2.
 pub const OPTION_BLOB: u8 = 0x02;
 
 /// What a recipient opts into with its options entry, `registerKeys(5, entry)`. §2.
@@ -552,7 +552,7 @@ pub fn admit(book: &mut ScannerChannels, scanner: &Scanner, opening: &Opening) -
 /// §6 without the book: match ERC-8441's payment and, on a match, derive its channel key.
 /// Opens nothing and reports nothing; [`admit`] is this, then [`ScannerChannels::open`].
 ///
-/// For deciding whether data delivered for an opening authenticates (§11), as
+/// For deciding whether data delivered for an opening authenticates (ERC-BBBB §7), as
 /// [`crate::blob::UnresolvedOpenings`] does, apart from whether its channel is already open.
 pub fn authenticate(scanner: &Scanner, opening: &Opening) -> Option<Match> {
     let ss_ec = pqsa_ec::ecdh(&scanner.viewing_ec_seed, &opening.epk).ok()?;

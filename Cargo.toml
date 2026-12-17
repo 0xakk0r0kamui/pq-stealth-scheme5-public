@@ -1,9 +1,9 @@
 # The reference implementation's workspace.
 #
 # Four crates -- `core`, `ec`, `kem`, `channel` -- and no others: the closure of what the
-# specifications in this tree (`spec/ERC-WWWW-*.md`, `spec/ERC-KKKK-*.md`) describe. `core`, `ec` and `kem`
+# specifications in this tree (`spec/ERC-*.md`) describe. `core`, `ec` and `kem`
 # are shared with the schemeId 3 tree (ERC-8441), checked by `tools/check_shared.py`.
-# `channel` is schemeId 5's channel and ERC-8441's two options.
+# `channel` is schemeId 5's channel and the two ERC-8441 options.
 #
 # **Eleven direct external crates**, each with a concrete role. The five
 # cryptographic ones:

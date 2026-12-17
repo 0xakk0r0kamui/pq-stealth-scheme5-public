@@ -122,8 +122,8 @@ def main() -> int:
     case("a wrong meta-address exits 1", rc, 1)
     case("and names it as a meta-address", "schemeId 3 meta-address" in out, True)
 
-    # schemeId 5's entry is one options byte (ERC-KKKK §2). The width is what makes the
-    # registration row a rounding error, so it is a derivation and not a constant.
+    # schemeId 5's entry is one options byte (ERC-KKKK and ERC-BBBB §2). The width is what
+    # makes the registration row a rounding error, so it is a derivation and not a constant.
     rc, out = run(("OPTIONS_ENTRY_BYTES = 1", "OPTIONS_ENTRY_BYTES = 2"))
     case("a wider options entry exits 1", rc, 1)
     case("and names schemeId 5's entry", "schemeId 5 meta-address: derived 2" in out, True)

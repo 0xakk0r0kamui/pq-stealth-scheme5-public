@@ -937,7 +937,7 @@ fn a_calldata_re_announcement_resolves_a_held_announcement() {
         &announcement,
         BlobLookup::Unavailable,
     );
-    // The sender announces the same payment in the calldata form: it is matched as ERC-KKKK's,
+    // The sender announces the same payment in the calldata form: it is matched as ERC-8441's,
     // and its epk || ct, tried against what is held, resolves the blob form without a second
     // report.
     let m = scheme3::admit(&mut book, &scanner, &opening).unwrap();

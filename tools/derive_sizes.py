@@ -55,22 +55,22 @@ TOKEN_METADATA = 4 + 20 + 32
 SPENDING_PK = 33          # secp256k1, SEC1 compressed
 VIEWING_PK_EC = 33
 
-# ---- EIP-4844, and ERC-KKKK's blob form of a schemeId 3 announcement --------------------
+# ---- EIP-4844, and ERC-BBBB's blob form of a schemeId 3 announcement --------------------
 FIELD_ELEMENTS_PER_BLOB = 4_096
 BYTES_PER_FIELD_ELEMENT = 32
 BYTES_PER_BLOB = FIELD_ELEMENTS_PER_BLOB * BYTES_PER_FIELD_ELEMENT
 GAS_PER_BLOB = 2**17      # EIP-4844's blob gas per blob. Priced by the blob fee market, and
                           # not measured here: the announcement harness sends no blob.
 VERSIONED_HASH = 32       # EIP-4844: 0x01 || SHA256(KZG commitment)[1..32]
-BLOB_INDEX = 2            # ERC-KKKK Section 8: u16be, the field element `ct` starts at
-PAYLOAD_PER_FIELD_ELEMENT = BYTES_PER_FIELD_ELEMENT - 1   # ERC-KKKK Section 7: byte 0 is zero
+BLOB_INDEX = 2            # ERC-BBBB Section 4: u16be, the field element `ct` starts at
+PAYLOAD_PER_FIELD_ELEMENT = BYTES_PER_FIELD_ELEMENT - 1   # ERC-BBBB Section 3: byte 0 is zero
 FIELD_ELEMENTS_PER_CT = -(-CT // PAYLOAD_PER_FIELD_ELEMENT)
 CT_PADDING = FIELD_ELEMENTS_PER_CT * PAYLOAD_PER_FIELD_ELEMENT - CT
 MAX_INDEX = FIELD_ELEMENTS_PER_BLOB - FIELD_ELEMENTS_PER_CT
 CTS_PER_BLOB = FIELD_ELEMENTS_PER_BLOB // FIELD_ELEMENTS_PER_CT
 BLOB_FORM = SEC1_COMPRESSED + VERSIONED_HASH + BLOB_INDEX
 
-# ERC-KKKK Section 7's figures, each derived above and quoted here as the document states it.
+# ERC-BBBB Section 3's figures, each derived above and quoted here as the document states it.
 BLOB_LAYOUT = {
     "bytes per blob":                           (BYTES_PER_BLOB,          131_072),
     "field elements per ciphertext":            (FIELD_ELEMENTS_PER_CT,        51),
@@ -133,7 +133,7 @@ SHAPE_SCHEME_ID = {
 # Pairs this tree declares indistinguishable by length. Asserted rather than left as a
 # coincidence, and any UNDECLARED pair sharing a shape is a failure -- recognition is by
 # `schemeId` plus the field lengths, so a collision is not a conformance defect, but one
-# that appeared without anyone writing it down would mean ERC-KKKK's recognition rule had gone
+# that appeared without anyone writing it down would mean ERC-BBBB's recognition rule had gone
 # stale. Empty here, and the detector below is what keeps it honest. (The schemeId 3 opening
 # IS an ERC-8441 announcement, byte for byte; it is modelled here because ERC-KKKK
 # makes it this ERC's opening, and its `schemeId` is 3.)
@@ -148,8 +148,8 @@ DELEGATION = {
 }
 
 # What a recipient registers. The keys are ERC-8441's meta-address, registered under schemeId
-# 3; schemeId 5's own entry is the options byte (ERC-KKKK §2), which the reference registers
-# with both options set.
+# 3; schemeId 5's own entry is the options byte (ERC-KKKK and ERC-BBBB §2), which the
+# reference registers with both options set.
 OPTIONS_ENTRY_BYTES = 1
 META = {
     "schemeId 3": (SPENDING_PK + VIEWING_PK_EC + EK,   1_634),
@@ -188,8 +188,8 @@ REGISTRATION_RATIOS = {
 # slot. The one exception is a payload whose length is not a multiple of 32 -- schemeId 3's
 # 1 634 B leaves a 2-byte tail sharing its slot with 30 bytes of zero padding, so that slot
 # is all-zero with probability 2**-16. Worth about 0.3 gas in expectation, which is why it
-# is a note and not a term. schemeId 5's one-byte entry is never zero (ERC-KKKK §2: an entry with no option set is
-# not registered).
+# is a note and not a term. schemeId 5's one-byte entry is never zero (ERC-KKKK and ERC-BBBB
+# §2: an entry with no option set is not registered).
 EIP_7623_TOKEN_GAS_STANDARD = 4
 EIP_7623_TOKENS_PER_NONZERO_BYTE = 4
 EIP_7623_TOKENS_PER_ZERO_BYTE = 1
@@ -250,7 +250,7 @@ def main() -> int:
             bad.append(f"ERC-WWWW §8 declares {pair[0]} and {pair[1]} the same shape and they are "
                        f"{SHAPES[pair[0]]} and {SHAPES[pair[1]]}")
 
-    print("\nERC-KKKK's blob layout, from EIP-4844's blob and FIPS 203's ct")
+    print("\nERC-BBBB's blob layout, from EIP-4844's blob and FIPS 203's ct")
     for name, (derived, quoted) in BLOB_LAYOUT.items():
         mark = "ok" if derived == quoted else "MISMATCH"
         print(f"  {name:<48}{derived:>8}   spec {quoted:>8}   {mark}")
@@ -265,7 +265,7 @@ def main() -> int:
             bad.append(f"{name}: derived {derived} components != quoted {quoted}")
 
     print("\nregistry entries: ERC-8441's meta-address (ERC-KKKK §3) and schemeId 5's options "
-          "(ERC-KKKK §2)")
+          "(ERC-KKKK and ERC-BBBB §2)")
     for name, (derived, quoted) in META.items():
         mark = "ok" if derived == quoted else "MISMATCH"
         print(f"  {name:<28}{derived:>6} B   spec {quoted:>6}   {mark}")

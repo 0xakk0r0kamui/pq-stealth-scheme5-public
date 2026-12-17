@@ -266,7 +266,7 @@
         "outcome_with_derived_view_tag": "match at counter 0, and the channel is opened"
       },
       "wrong": {
-        "note": "opening a channel because decapsulation succeeded. It always does -- ML-KEM rejects implicitly, which is what this NIST case shows -- so such a scanner keeps one channel for every schemeId 3 payment anyone publishes. Raising on the mismatch is the other error: announce() is permissionless, so an error path there is a scanner denial of service (ERC-KKKK Section 12)"
+        "note": "opening a channel because decapsulation succeeded. It always does -- ML-KEM rejects implicitly, which is what this NIST case shows -- so such a scanner keeps one channel for every schemeId 3 payment anyone publishes. Raising on the mismatch is the other error: announce() is permissionless, so an error path there is a scanner denial of service (ERC-KKKK Section 7)"
       }
     },
     "V5-16": {

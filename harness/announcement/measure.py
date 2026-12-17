@@ -36,7 +36,7 @@ OUT = Path(__file__).resolve().parent / "measured.json"
 FIXED_STEALTH = bytes.fromhex("6dbb67f21b650304b5f459833188f52db07c2b43")
 # The amount in the token-metadata row: 1 ETH, the value `harness/payment` funds.
 TOKEN_METADATA_AMOUNT = 10**18
-# The blob form's versioned hash (ERC-KKKK Section 8). A placeholder of the right shape, version
+# The blob form's versioned hash (ERC-BBBB Section 4). A placeholder of the right shape, version
 # byte 0x01 then 31 bytes of SHA-256 output: the harness sends no blob, and the announcement's
 # gas depends only on these bytes, not on what they commit to.
 BLOB_VERSIONED_HASH = (
@@ -86,7 +86,7 @@ def _send(url: str, case: Case, *, zero_payload: bool = False) -> dict[str, int]
 
 def _cases(context: Context) -> list[Case]:
     """schemeId 1 for reference, then the fixture channel's opening (a schemeId 3
-    announcement), the same opening in ERC-KKKK's blob form, and its first memo (schemeId 5),
+    announcement), the same opening in ERC-BBBB's blob form, and its first memo (schemeId 5),
     each alone and with ERC-5564's token metadata.
 
     The blob form is the fixture opening with `ct` replaced by a versioned hash and an index:
