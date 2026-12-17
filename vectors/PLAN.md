@@ -105,18 +105,19 @@ replayed and re-delivered openings.
 | V5-15 | a view-tag mismatch is a skip that opens nothing, and decapsulation does not fail | ACVP decapsulation tcId 97, `modified ciphertext`, as the recipient's KEM key; an opening with the derived address and a wrong tag | 32 bytes and no error; skip, nothing opened; match and open after correcting only the tag | opening a channel because decapsulation succeeded, which keeps a channel for every schemeId 3 payment anyone publishes |
 | V5-16 | a replayed opening opens one channel and reports no second payment, and re-delivers the channel to a scanner that missed it | V5-14's opening and its memo at counter 1, in two orders: opening, memo, opening; then memo, opening, memo | match 0, match 1, skip; one channel, `h = 1`. Then skip, match 0, match 1 | opening the channel again, which rewinds `h` or reports counter 0 twice; or refusing a replay outright, which leaves a scanner that missed the opening without its channel |
 
-## 6. Section5: the blob option (ERC-KKKK)
+## 6. Section5: the blob option (ERC-BBBB)
 
-ERC-KKKK Sections 7 to 11: the layout of a ciphertext in a blob, the 67-byte blob form, which
+ERC-BBBB Sections 3 to 7: the layout of a ciphertext in a blob, the 67-byte blob form, which
 form an announcement is, the scanner with and without the blob, and recovery. Every row uses
-V5-14's opening and recipient. The versioned hash is a placeholder (Section 8).
+V5-14's opening and recipient, and VB-04 gives the recipient's keys in full, so the file does
+not need ERC-KKKK's. The versioned hash is a placeholder (Section 4).
 
 | id | claim | given | expect | wrong |
 |---|---|---|---|---|
 | VB-01 | a ciphertext takes 51 field elements from its index, 31 bytes into bytes 1 to 31 of each, byte 0 zero and the 13 bytes after it zero | V5-14's `ct`, index 7 | the 51 field elements, each below the BLS12-381 modulus; the blob zero elsewhere | 32 bytes per field element, or the zero byte last: either puts a field element at or above the modulus, which no blob may carry |
 | VB-02 | the blob form is `announce(3, address(ss_3), epk ‖ versioned_hash ‖ u16be(index), view_tag(ss_3))`, the calldata form's payment with `ct` moved | V5-14's opening, a placeholder versioned hash, index 7 | the 67-byte `ephemeralPubKey`; V5-14's `ss_3`, address, view tag and `k_pairwise` | the index little-endian, which reads zeros; a blob-only domain separator, which pays an address no ERC-8441 scanner derives |
 | VB-03 | an announcement is the calldata form at 1601 bytes, the blob form at 67 with version `0x01` and an index of at most 4045, and otherwise a skip; the blob form is schemeId 3's alone | 18 announcements: each length near both forms, indices 4045, 4046 and 65535, versions `00` and `02`, an off-curve `epk`, no metadata, schemeIds 5 and 1 | the form of each, and its index | reading a 67-byte field under schemeId 5; accepting an index whose ciphertext runs off the blob |
-| VB-04 | a scanner reads `ct` at the announcement's index and matches the payment as Section 6 does; no blob of that hash in the block is a skip; an unobtainable blob is held and reports nothing | VB-02's blob form, VB-01's blob, V5-14's recipient | V5-14's `ct`, the match at counter 0 and its channel, the first memo at counter 1; skip; held | an index off by one, which reads `ct[31..]` and zeros; treating an unobtainable blob as a skip, which loses the payment |
+| VB-04 | a scanner reads `ct` at the announcement's index and matches the payment as ERC-8441 does; no blob of that hash in the block is a skip; an unobtainable blob is held and reports nothing | VB-02's blob form, VB-01's blob, V5-14's recipient in full | V5-14's `ct`, the match at counter 0 and its channel, the first memo at counter 1; skip; held | an index off by one, which reads `ct[31..]` and zeros; treating an unobtainable blob as a skip, which loses the payment |
 | VB-05 | a held announcement reports nothing until delivered data authenticates: `epk ‖ ct` from anyone, the calldata form announced again, or a blob checked against its hash; data that does not authenticate leaves it held, and the channel opens once | four sequences: late delivery with a rescan, the calldata form first, wrong data, an archived blob | each step's outcome, and how many stay held | reporting before anything authenticates; dropping a held announcement on wrong data; reporting the payment twice |
 
 ## 7. Deliverables, in order
@@ -136,6 +137,6 @@ V5-14's opening and recipient. The versioned hash is a placeholder (Section 8).
 | sender randomness and counter non-reuse | properties of a sequence of calls |
 | the master-recovery hazard | an assertion about what an implementation must not disclose |
 | recovery with a wider window | a choice of the recovering scanner; the reference tests it as a unit |
-| a sender ignoring options set after forgery became possible (ERC-KKKK Section 2, item 7) | it depends on when the sender considers forgery possible, which is a policy and not an input |
-| a blob's KZG commitment and versioned hash (ERC-KKKK Section 8) | the commitment needs EIP-4844's trusted setup, which neither the generator nor the reference carries; a consensus client checks a blob against its versioned hash, and the rows use a placeholder hash |
-| a wrong ciphertext delivered for a held announcement (ERC-KKKK Section 11) | V5-14's KEM key is NIST's expanded `dk`, with one ciphertext and its `ss_pq`, so another ciphertext's implicit-rejection value under it is not NIST's; the reference tests the case with keys it generates, unit-tested |
+| a sender ignoring options set after forgery became possible (ERC-KKKK and ERC-BBBB Section 2, item 7) | it depends on when the sender considers forgery possible, which is a policy and not an input |
+| a blob's KZG commitment and versioned hash (ERC-BBBB Section 4) | the commitment needs EIP-4844's trusted setup, which neither the generator nor the reference carries; a consensus client checks a blob against its versioned hash, and the rows use a placeholder hash |
+| a wrong ciphertext delivered for a held announcement (ERC-BBBB Section 7) | V5-14's KEM key is NIST's expanded `dk`, with one ciphertext and its `ss_pq`, so another ciphertext's implicit-rejection value under it is not NIST's; the reference tests the case with keys it generates, unit-tested |

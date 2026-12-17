@@ -263,7 +263,7 @@ a key it already holds, given again, changes nothing,
 and MUST NOT reset the channel's `h` or matched counters.
 
 **Late keys.** A scanner can obtain a key after memos on it were published,
-for example from an ERC-KKKK opening delivered again (ERC-KKKK Section 11), or from a backup.
+for example from an ERC-KKKK opening whose ciphertext was delivered again (ERC-KKKK Section 6), or from a backup.
 A scanner that adds a channel MUST then scan the memos published since the earliest point a memo on it could have been,
 which the key source states (for ERC-KKKK, the opening's block),
 in the order they were published, with the window of Section 5.
@@ -327,7 +327,7 @@ A scanner MUST skip a `schemeId` 5 announcement whose `ephemeralPubKey` is not e
 or whose `metadata` is empty (Section 9).
 A scanner MUST process each announcement only under the rules of the `schemeId` it carries.
 `schemeId` 5 has no registry entry of its own;
-ERC-KKKK uses its [ERC-6538](./eip-6538.md) slot for the options a recipient takes under ERC-8441.
+ERC-KKKK and [ERC-BBBB](./eip-BBBB.md) use its [ERC-6538](./eip-6538.md) slot for the options a recipient takes under ERC-8441.
 
 ### 9. Errors and skips
 

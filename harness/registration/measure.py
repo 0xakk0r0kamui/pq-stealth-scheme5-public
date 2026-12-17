@@ -53,11 +53,11 @@ def _nonzero(length: int) -> bytes:
 def _cases(context: Context) -> list[Case]:
     """One measured row per schemeId, each with its own fresh registrant.
 
-    A recipient that takes ERC-KKKK's options registers twice: ERC-8441's meta-address under
-    schemeId 3 (the keys channels are opened to), and schemeId 5's entry, the one-byte options
-    it opts into (ERC-KKKK Section 2). Both are the real fixture bytes. schemeId 1
-    has no fixture, so its row is CONSTRUCTED at the right width with no zero byte -- a
-    reference point, not a sample. The all-nonzero cost of each is derived in
+    A recipient that takes ERC-KKKK's or ERC-BBBB's options registers twice: ERC-8441's
+    meta-address under schemeId 3 (the keys channels are opened to), and schemeId 5's entry,
+    the one-byte options it opts into (Section 2 of either). Both are the real fixture bytes.
+    schemeId 1 has no fixture, so its row is CONSTRUCTED at the right width with no zero
+    byte -- a reference point, not a sample. The all-nonzero cost of each is derived in
     `harness/eip7623.py` rather than registered a second time.
     """
     fixture = context.fixture

@@ -57,9 +57,9 @@ EK_SOURCE = (f"dk[{EK_IN_DK.start}:{EK_IN_DK.stop}] per FIPS 203's expanded key 
 # merged below. `main` compares this set with the plan directly.
 #
 # One group per file. Section1 is common to every schemeId; Section2 and Section3 belong to
-# ERC-WWWW (schemeId 5: memos, and the counter secret and window); Section4 and Section5 to
-# ERC-KKKK (ERC-8441's options: the options entry and a channel from a schemeId 3 payment,
-# then the blob form). The V5 ids are shared across Sections 2 to 4, so an id names one row
+# ERC-WWWW (schemeId 5: memos, and the counter secret and window); Section4 to ERC-KKKK (the
+# options entry and a channel from a schemeId 3 payment); Section5 to ERC-BBBB (the blob
+# form). The V5 ids are shared across Sections 2 to 4, so an id names one row
 # whichever file it ships in; the blob rows' ids start VB.
 GROUPS = ("1", "2", "3", "4", "5")
 
@@ -93,7 +93,7 @@ def claim_cell(line: str) -> str:
 # wrong constant.
 DS_CHANNEL = b"pq-stealth/pairwise/v1"
 DS_PAYMENT = b"pq-stealth/pairwise-payment/v1"
-# ERC-KKKK Section 7: an EIP-4844 blob, and a ciphertext 31 bytes per field element.
+# ERC-BBBB Section 3: an EIP-4844 blob, and a ciphertext 31 bytes per field element.
 FIELD_ELEMENTS_PER_BLOB = 4096
 BYTES_PER_FIELD_ELEMENT = 32
 BYTES_PER_BLOB = FIELD_ELEMENTS_PER_BLOB * BYTES_PER_FIELD_ELEMENT
@@ -101,7 +101,7 @@ PAYLOAD_BYTES_PER_FIELD_ELEMENT = 31
 BLS_MODULUS = 0x73eda753299d7d483339d80809a1d80553bda402fffe5bfeffffffff00000001
 VERSIONED_HASH_VERSION_KZG = 0x01
 BLOB_FORM_BYTES = 33 + 32 + 2
-# ERC-KKKK Section 2: the options entry's two bits.
+# ERC-KKKK and ERC-BBBB Section 2: the options entry's two bits.
 OPTION_CHANNEL, OPTION_BLOB = 0x01, 0x02
 COUNTER_BYTES = 16
 # ERC-8441's schemeId 3 separator: the opening's payment secret (ERC-KKKK Section 4), V5-13 to
@@ -343,17 +343,17 @@ def is_point(b: bytes) -> bool:
 
 
 def field_elements_per_ct() -> int:
-    """ERC-KKKK Section 7: ceil(1568 / 31) = 51."""
+    """ERC-BBBB Section 3: ceil(1568 / 31) = 51."""
     return -(-CT_BYTES // PAYLOAD_BYTES_PER_FIELD_ELEMENT)
 
 
 def max_index() -> int:
-    """ERC-KKKK Section 7: the last field element a ciphertext can start at."""
+    """ERC-BBBB Section 3: the last field element a ciphertext can start at."""
     return FIELD_ELEMENTS_PER_BLOB - field_elements_per_ct()
 
 
 def place(blob: bytearray, index: int, ct: bytes) -> None:
-    """ERC-KKKK Section 7, the sender: ct from field element `index`, 31 bytes into bytes 1 to
+    """ERC-BBBB Section 3, the sender: ct from field element `index`, 31 bytes into bytes 1 to
     31 of each, byte 0 zero, and the bytes after ct zero."""
     assert len(blob) == BYTES_PER_BLOB and len(ct) == CT_BYTES and 0 <= index <= max_index()
     for j in range(field_elements_per_ct()):
@@ -364,7 +364,7 @@ def place(blob: bytearray, index: int, ct: bytes) -> None:
 
 
 def ct_at(blob: bytes, index: int) -> bytes:
-    """ERC-KKKK Section 7, the scanner: bytes 1 to 31 of field elements index .. index + 50,
+    """ERC-BBBB Section 3, the scanner: bytes 1 to 31 of field elements index .. index + 50,
     concatenated, cut to 1568 bytes. Byte 0 and the bytes after ct are ignored."""
     assert len(blob) == BYTES_PER_BLOB and 0 <= index <= max_index()
     payload = b"".join(blob[BYTES_PER_FIELD_ELEMENT * (index + j) + 1:
@@ -374,7 +374,7 @@ def ct_at(blob: bytes, index: int) -> bytes:
 
 
 def blob_form_of(scheme_id: int, ephemeral_pub_key: bytes, metadata: bytes) -> dict:
-    """ERC-KKKK Sections 8 and 12, from the prose: which form a schemeId 3 announcement is.
+    """ERC-BBBB Sections 4 and 8, from the prose: which form a schemeId 3 announcement is.
 
     The calldata form is ERC-8441's 1601-byte epk || ct. The blob form is 67 bytes,
     epk || versioned_hash || u16be(index), with a valid compressed epk, a version byte of 0x01
@@ -393,16 +393,17 @@ def blob_form_of(scheme_id: int, ephemeral_pub_key: bytes, metadata: bytes) -> d
 
 
 def options_read(entry: bytes) -> dict:
-    """ERC-KKKK Section 2, from the prose: what a schemeId 5 registry entry opts into. One byte
-    is read bit by bit, bits other than 0 and 1 ignored; any other length opts into nothing."""
+    """ERC-KKKK and ERC-BBBB Section 2, from the prose: what a schemeId 5 registry entry opts
+    into. One byte is read bit by bit, bits other than 0 and 1 ignored; any other length opts
+    into nothing."""
     if len(entry) != 1:
         return {"channel": False, "blob": False}
     return {"channel": bool(entry[0] & OPTION_CHANNEL), "blob": bool(entry[0] & OPTION_BLOB)}
 
 
 def options_entry(options: dict) -> bytes | None:
-    """ERC-KKKK Section 2, from the prose: the entry a registrant writes, or None when it opts
-    into nothing, which is not registered."""
+    """ERC-KKKK and ERC-BBBB Section 2, from the prose: the entry a registrant writes, or None
+    when it opts into nothing, which is not registered."""
     byte = (OPTION_CHANNEL if options["channel"] else 0) | (OPTION_BLOB if options["blob"] else 0)
     return bytes([byte]) if byte else None
 
@@ -873,7 +874,7 @@ def channel_rows(t1: dict) -> dict[str, dict]:
                                     "channel for every schemeId 3 payment anyone publishes. "
                                     "Raising on the mismatch is the other error: announce() is "
                                     "permissionless, so an error path there is a scanner "
-                                    "denial of service (ERC-KKKK Section 12)"}}
+                                    "denial of service (ERC-KKKK Section 7)"}}
 
     v["V5-16"] = {"claim": "a replayed opening opens one channel and reports no second "
                            "payment, and re-delivers the channel to a scanner that missed the "
@@ -909,14 +910,14 @@ def channel_rows(t1: dict) -> dict[str, dict]:
                                     "missed it with no way to get its channel back"}}
 
     # ----------------------------------------------------------------------------------
-    # VB-01..VB-05 -- the blob option (ERC-KKKK Sections 7 to 11), V5-14's opening with its ct
+    # VB-01..VB-05 -- the blob option (ERC-BBBB Sections 3 to 7), V5-14's opening with its ct
     # in a blob. The
     # versioned hash is a placeholder: no KZG arithmetic here, and none in the reference.
     # ----------------------------------------------------------------------------------
     vh = (bytes([VERSIONED_HASH_VERSION_KZG])
-          + hashlib.sha256(b"ERC-KKKK test vectors: a placeholder, not a KZG commitment")
+          + hashlib.sha256(b"ERC-BBBB test vectors: a placeholder, not a KZG commitment")
           .digest()[1:])
-    vh_is = ("a placeholder, 0x01 || SHA256(\"ERC-KKKK test vectors: a placeholder, not a KZG "
+    vh_is = ("a placeholder, 0x01 || SHA256(\"ERC-BBBB test vectors: a placeholder, not a KZG "
              "commitment\")[1..32]: not the versioned hash of VB-01's blob, whose KZG "
              "commitment these rows do not compute")
     fe_per_ct = field_elements_per_ct()
@@ -1042,15 +1043,24 @@ def channel_rows(t1: dict) -> dict[str, dict]:
     ct_off_by_one = ct_at(blob, blob_index + 1)
     assert ct_off_by_one == ct_v[31:] + bytes(31)
     v["VB-04"] = {"claim": "a scanner reads ct from the blob the announcement names, at its "
-                           "index, and matches the payment as ERC-KKKK Section 6 does; with no "
+                           "index, and matches the payment as ERC-8441 does; with no "
                            "blob of that versioned hash in the announcement's block the "
                            "announcement is a skip, and with the blob unobtainable it is held "
                            "unresolved and nothing is reported",
                   "given": {"blob_form": blob_announcement,
                             "blob_is": "VB-01's: zero except field elements 7 to 57",
-                            "recipient_is": "V5-14's",
-                            "acvp_decapsulation_tcId": dv["tcId"]},
+                            # The recipient in full, so that ERC-BBBB's file stands without
+                            # ERC-KKKK's: the same keys as V5-14's.
+                            "acvp_decapsulation_tcId": dv["tcId"],
+                            "dk": ACVP_DK.format(tc=dv["tcId"]),
+                            "ek": hx(ek_v),
+                            "ek_source": EK_SOURCE,
+                            "viewing_ec": hx(v_ec_seed),
+                            "viewing_pk_ec": hx(viewing_pk_ec),
+                            "spending_pk": hx(spending_pk),
+                            "recipient_is": "V5-14's: " + RECIPIENT_EXPANDED.format(tc=dv["tcId"])},
                   "expect": {"ct_read_is": "V5-14's ct",
+                             "ss_ec": hx(ss_ec), "ss_pq": hx(ss_pq_v),
                              "ss_3": hx(ss3_v), "view_tag": hx(tag3_v),
                              "address": hx(addr3_v), "k_pairwise": hx(k_v),
                              "first_memo": {"counter": 1, "stealthAddress": hx(addr1_v),
@@ -1075,7 +1085,7 @@ def channel_rows(t1: dict) -> dict[str, dict]:
     v_scalar = int.from_bytes(v_ec_seed, "big")
 
     def authenticates(entry: dict, epk_d: bytes, ct_d: bytes) -> bool:
-        """ERC-KKKK Section 6 for delivered data against a held announcement's fields."""
+        """ERC-8441's match for delivered data against a held announcement's fields."""
         assert ct_d == ct_v, "only ct_v has a NIST ss_pq under this recipient's key"
         ss_ec_d = vp.mul(v_scalar, vp.decode_compressed(epk_d))[0].to_bytes(32, "big")
         _, tag_d, addr_d = erc8441_payment(ss_ec_d, ss_pq_v, epk_d, ct_d, viewing_pk_ec,
@@ -1183,7 +1193,7 @@ def channel_rows(t1: dict) -> dict[str, dict]:
     assert results["late_delivery"][0][2].endswith("rescan from block 100")
     assert results["wrong_data"][1] == 1
     v["VB-05"] = {"claim": "a held announcement reports nothing until data delivered for it "
-                           "authenticates under ERC-KKKK Section 6: epk || ct from anyone, the "
+                           "authenticates under ERC-8441's match: epk || ct from anyone, the "
                            "same payment announced again in the calldata form, or a blob "
                            "checked against its versioned hash. Data that does not "
                            "authenticate leaves it held, and the channel is opened once",
@@ -1202,7 +1212,7 @@ def channel_rows(t1: dict) -> dict[str, dict]:
                                                   "metadata": hx(tag1_v)},
                             "verified_blob_is": "VB-01's blob, checked against the versioned "
                                                 "hash by the caller",
-                            "recipient_is": "V5-14's",
+                            "recipient_is": "VB-04's",
                             "sequences": [{"name": name, "steps": steps}
                                           for name, steps in sequences.items()]},
                   "expect": {"k_pairwise": hx(k_v),

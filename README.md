@@ -2,7 +2,7 @@
 
 ## TLDR;
 
-In this repository we draft two ERCs on top of [ERC-8441](https://ercs.ethereum.org/ERCS/erc-8441),
+In this repository we draft three ERCs on top of [ERC-8441](https://ercs.ethereum.org/ERCS/erc-8441),
 `schemeId` 3 of [ERC-5564](https://eips.ethereum.org/EIPS/eip-5564), whose every announcement
 carries a 1,568-byte ML-KEM ciphertext. Each comes with a Rust implementation, test vectors from an
 independent generator, and gas measured on real transactions. We:
@@ -14,12 +14,12 @@ independent generator, and gas measured on real transactions. We:
 - let every ERC-8441 payment also open a channel, with the key taken from the same hybrid
   ML-KEM-1024 and secp256k1 exchange (ERC-KKKK, the channel option)
 - let an ERC-8441 payment carry its ciphertext in an EIP-4844 blob instead of calldata, and say
-  how a recipient recovers the payment once the blob is pruned (ERC-KKKK, the blob option)
+  how a recipient recovers the payment once the blob is pruned (ERC-BBBB, the blob option)
 - have a recipient take each option by setting one bit of a 1-byte entry registered under
-  `schemeId` 5
+  `schemeId` 5, which ERC-KKKK and ERC-BBBB share, so either works without the other
 
-Only the announcement layer is post-quantum: spending stays on ordinary secp256k1 ECDSA. Neither
-draft needs a protocol change or a new contract.
+Only the announcement layer is post-quantum: spending stays on ordinary secp256k1 ECDSA. None of
+the drafts needs a protocol change or a new contract.
 
 ## Sizes and gas
 
@@ -55,31 +55,34 @@ sender one hash per payment.
 
 ## Blobs
 
-The blob form is the same ERC-8441 payment, under the same keys and domain separators, and it
-opens the same channel. Only the announcement's `ephemeralPubKey` changes, to name the ciphertext
-in a blob of the same block. A blob is pruned after about 18 days. A scanner that cannot obtain a
-blob holds the announcement and reports nothing for it, until anyone delivers the ciphertext and
-it authenticates against the announced address.
+Under ERC-BBBB the blob form is the same ERC-8441 payment, under the same keys and domain
+separators, and it opens the same channel if the recipient also takes ERC-KKKK's option. Only
+the announcement's `ephemeralPubKey` changes, to name the ciphertext in a blob of the same block.
+A blob is pruned after about 18 days. A scanner that cannot obtain a blob holds the announcement
+and reports nothing for it, until anyone delivers the ciphertext and it authenticates against the
+announced address.
 
 ## Status
 
 | draft | what it specifies | vectors |
 |---|---|---|
 | ERC-WWWW, `spec/ERC-WWWW-schemeid5.md` | `schemeId` 5: what a key source must guarantee, the payment secret, the sender's counter, the scanner's window, channel state, the memo and its match test | `section-1.json`, `section-2.json`, `section-3.json` |
-| ERC-KKKK, `spec/ERC-KKKK-erc8441-options.md` | the 1-byte options entry; the channel option; the blob option: the ciphertext's layout in a blob, the 67-byte blob form, the scanner, and recovery once the blob is pruned | `section-4.json`, `section-5.json` |
+| ERC-KKKK, `spec/ERC-KKKK-erc8441-channels.md` | the 1-byte options entry and its channel bit; the channel key from an ERC-8441 payment, the opening and its match | `section-4.json` |
+| ERC-BBBB, `spec/ERC-BBBB-erc8441-blobs.md` | the same entry's blob bit; the ciphertext's layout in a blob, the 67-byte blob form, the scanner, and recovery once the blob is pruned | `section-5.json` |
 
-Both are drafts: neither has an ERC number or a `discussions-to` thread yet, and `schemeId` 5 is
-not reserved with the ERC-5564 authors. ERC-KKKK applies to ERC-8441 with ML-KEM-1024.
+All three are drafts: none has an ERC number or a `discussions-to` thread yet, and `schemeId` 5
+is not reserved with the ERC-5564 authors. ERC-KKKK and ERC-BBBB apply to ERC-8441 with
+ML-KEM-1024.
 
 ## What is here
 
 | path | what it is |
 |---|---|
-| `spec/ERC-*.md` | the two drafts, in the ERCs repository format; their links resolve once each is at `ERCS/erc-NNNN.md` with its vector files under `assets/eip-NNNN/vectors/` |
+| `spec/ERC-*.md` | the three drafts, in the ERCs repository format; their links resolve once each is at `ERCS/erc-NNNN.md` with its vector files under `assets/eip-NNNN/vectors/` |
 | `crates/core` | errors, the delegation check, the deterministic seed streams used by the vectors and the harness, and schemeId 3's `StealthScheme` trait |
 | `crates/ec` | secp256k1: SEC1 decoding, ECDH, scalar and point addition, the address |
 | `crates/kem` | ML-KEM-1024, over `ml-kem`, checked against NIST's ACVP cases |
-| `crates/channel` | `pairwise` and `sap` (ERC-WWWW): the payment secret, the sender's counter, the scanner's window, role tags, memos, the sender's and scanner's channels, persistence and the spend key, from any 32-byte key; `scheme3` (ERC-KKKK Sections 2 to 6): the options entry, ERC-8441's keys, combiner, payment and match, and the channel key; `blob` (ERC-KKKK Sections 7 to 11): the layout, the blob form, and held announcements and their recovery |
+| `crates/channel` | `pairwise` and `sap` (ERC-WWWW): the payment secret, the sender's counter, the scanner's window, role tags, memos, the sender's and scanner's channels, persistence and the spend key, from any 32-byte key; `scheme3` (ERC-KKKK Sections 2 to 6): the options entry, ERC-8441's keys, combiner, payment and match, and the channel key; `blob` (ERC-BBBB Sections 2 to 7): the layout, the blob form, and held announcements and their recovery |
 | `vectors/` | the fixtures, each row saying what it pins and which wrong output it catches |
 | `harness/` | the gas harnesses: real transactions against the pinned contracts, with their receipts |
 | `tools/` | fixture generation, size derivation, and offline checks of the receipts and documents |
@@ -127,9 +130,9 @@ python3 harness/bench.py all --check
   secret, view tag and address
 - the recipient's keys are its ERC-8441 keys, registered under schemeId 3. The schemeId 5 slot
   holds only the options, and a sender sends memos only if the channel bit is set, and uses the
-  blob form only if the blob bit is (ERC-KKKK Section 2, V5-09). Once secp256k1 signatures can
-  be forged, a sender ignores options set by a later change to the entry, so a forged entry can
-  only turn options off (ERC-KKKK Section 2, item 7)
+  blob form only if the blob bit is (Section 2 of ERC-KKKK and ERC-BBBB, V5-09). Once secp256k1
+  signatures can be forged, a sender ignores options set by a later change to the entry, so a
+  forged entry can only turn options off (Section 2, item 7 of either)
 - `ss_3`, ERC-8441's payment secret, and `k_pairwise` are the same combiner over the same six
   inputs under different domain separators (`pq-stealth/hybrid-payment/v1` and
   `pq-stealth/pairwise/v1`), so neither gives the other, and disclosing one payment's `ss_3`
@@ -161,15 +164,15 @@ Randomness and key seeds:
   harness are reproducible, and is not a sender for real payments. The harness feeds it seeds
   from SHAKE256 over a fixed secret and a counter
 - `keygen_seed` in `crates/core` derives a keygen seed from a 32-byte master key with
-  HKDF-SHA256. It is one way to meet ERC-8441's key-generation rules, not part of either
-  standard. The harness uses it under this repository's own label, so its keys are not the
+  HKDF-SHA256. It is one way to meet ERC-8441's key-generation rules, not part of these
+  standards. The harness uses it under this repository's own label, so its keys are not the
   schemeId 3 fixture's
 
 A sender that keeps a channel should also keep the opening's `epk ‖ ct` (1,601 B), so it can
-deliver the opening again to a recipient who missed it (ERC-KKKK Sections 5 and 11). For a payment
-in the blob form this is the cheapest recovery once the blob is pruned, and the recipient should
-keep each matched payment's `ct` or `ss_3`, since its seed cannot recover them after that
-(ERC-KKKK Sections 10 and 11).
+deliver the opening again to a recipient who missed it (ERC-KKKK Section 5, ERC-BBBB Section 7).
+For a payment in the blob form this is the cheapest recovery once the blob is pruned, and the
+recipient should keep each matched payment's `ct` or `ss_3`, since its seed cannot recover them
+after that (ERC-BBBB Sections 6 and 7).
 
 ## License
 

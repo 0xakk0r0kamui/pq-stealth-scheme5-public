@@ -36,7 +36,7 @@ const SECTION_4_CASES: &[&str] = &[
     "V5-09", "V5-10", "V5-11", "V5-12", "V5-12a", "V5-12b", "V5-12c", "V5-13", "V5-14", "V5-15",
     "V5-16",
 ];
-// ERC-KKKK's blob option.
+// ERC-BBBB's blob option.
 const SECTION_5_CASES: &[&str] = &["VB-01", "VB-02", "VB-03", "VB-04", "VB-05"];
 
 fn parse(raw: &str) -> Value {
@@ -827,7 +827,7 @@ fn v5_16_a_replayed_opening_and_re_delivery() {
     }
 }
 
-// --- ERC-KKKK §7 to §11: the blob option ----------------------------------------
+// --- ERC-BBBB §3 to §7: the blob option -----------------------------------------
 
 /// VB-01's blob: zero except the field elements it lists.
 fn vb_blob() -> Vec<u8> {
@@ -1011,7 +1011,20 @@ fn vb_04_the_scanner_with_and_without_the_blob() {
     let data = vb_blob();
     let op = a.opening_in(&data).unwrap();
     assert_eq!(op, v5_14_opening(), "ct_read_is V5-14's ct");
-    let r = v5_14_recipient(&op);
+    // The row gives its recipient in full, so ERC-BBBB's file stands alone: V5-14's keys.
+    let nist = acvp_case("decapsulation", u64_field(given, "acvp_decapsulation_tcId"));
+    let r = ExpandedRecipient::of(given, expect, &op, nist);
+    let v14 = row(section_4(), "V5-14");
+    for key in ["dk", "ek", "viewing_ec", "viewing_pk_ec", "spending_pk"] {
+        assert_eq!(s(given, key), s(obj(v14, "given"), key), "{key} is V5-14's");
+    }
+    for key in ["ss_ec", "ss_pq"] {
+        assert_eq!(
+            s(expect, key),
+            s(obj(v14, "expect"), key),
+            "{key} is V5-14's"
+        );
+    }
 
     let by_lookup = obj(expect, "by_lookup");
     let mut book = ScannerChannels::default();

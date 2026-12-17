@@ -90,15 +90,15 @@
           "metadata": "b0"
         },
         "calldata_form_is": "V5-14's opening",
-        "versioned_hash": "0144b28f1608bbed387bfd79cfe4896dc4b5b5580f34850ab468937d6bf37d7b",
-        "versioned_hash_is": "a placeholder, 0x01 || SHA256(\"ERC-KKKK test vectors: a placeholder, not a KZG commitment\")[1..32]: not the versioned hash of VB-01's blob, whose KZG commitment these rows do not compute",
+        "versioned_hash": "010f533dab9598cc1cdb57f7e51f4bc0bdd30c9d55afe0179be2b87a27726b75",
+        "versioned_hash_is": "a placeholder, 0x01 || SHA256(\"ERC-BBBB test vectors: a placeholder, not a KZG commitment\")[1..32]: not the versioned hash of VB-01's blob, whose KZG commitment these rows do not compute",
         "index": 7
       },
       "expect": {
         "blob_form": {
           "schemeId": 3,
           "stealthAddress": "6b22737460657d298afef09fcd8a714fa65f6150",
-          "ephemeralPubKey": "02466d7fcae563e5cb09a0d1870bb580344804617879a14949cf22285f1bae3f270144b28f1608bbed387bfd79cfe4896dc4b5b5580f34850ab468937d6bf37d7b0007",
+          "ephemeralPubKey": "02466d7fcae563e5cb09a0d1870bb580344804617879a14949cf22285f1bae3f27010f533dab9598cc1cdb57f7e51f4bc0bdd30c9d55afe0179be2b87a27726b750007",
           "metadata": "b0"
         },
         "ephemeral_pub_key_bytes": 67,
@@ -108,7 +108,7 @@
       },
       "wrong": {
         "index_little_endian": {
-          "ephemeralPubKey": "02466d7fcae563e5cb09a0d1870bb580344804617879a14949cf22285f1bae3f270144b28f1608bbed387bfd79cfe4896dc4b5b5580f34850ab468937d6bf37d7b0700",
+          "ephemeralPubKey": "02466d7fcae563e5cb09a0d1870bb580344804617879a14949cf22285f1bae3f27010f533dab9598cc1cdb57f7e51f4bc0bdd30c9d55afe0179be2b87a27726b750700",
           "reads_field_element": 1792,
           "ct_read": "1568 zero bytes: VB-01's blob is zero there"
         },
@@ -128,14 +128,14 @@
             "name": "blob form",
             "schemeId": 3,
             "stealthAddress": "6b22737460657d298afef09fcd8a714fa65f6150",
-            "ephemeralPubKey": "02466d7fcae563e5cb09a0d1870bb580344804617879a14949cf22285f1bae3f270144b28f1608bbed387bfd79cfe4896dc4b5b5580f34850ab468937d6bf37d7b0007",
+            "ephemeralPubKey": "02466d7fcae563e5cb09a0d1870bb580344804617879a14949cf22285f1bae3f27010f533dab9598cc1cdb57f7e51f4bc0bdd30c9d55afe0179be2b87a27726b750007",
             "metadata": "b0"
           },
           {
             "name": "blob form, token metadata",
             "schemeId": 3,
             "stealthAddress": "6b22737460657d298afef09fcd8a714fa65f6150",
-            "ephemeralPubKey": "02466d7fcae563e5cb09a0d1870bb580344804617879a14949cf22285f1bae3f270144b28f1608bbed387bfd79cfe4896dc4b5b5580f34850ab468937d6bf37d7b0007",
+            "ephemeralPubKey": "02466d7fcae563e5cb09a0d1870bb580344804617879a14949cf22285f1bae3f27010f533dab9598cc1cdb57f7e51f4bc0bdd30c9d55afe0179be2b87a27726b750007",
             "metadata": "b0eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
           },
           {
@@ -163,14 +163,14 @@
             "name": "66 bytes",
             "schemeId": 3,
             "stealthAddress": "6b22737460657d298afef09fcd8a714fa65f6150",
-            "ephemeralPubKey": "02466d7fcae563e5cb09a0d1870bb580344804617879a14949cf22285f1bae3f270144b28f1608bbed387bfd79cfe4896dc4b5b5580f34850ab468937d6bf37d7b00",
+            "ephemeralPubKey": "02466d7fcae563e5cb09a0d1870bb580344804617879a14949cf22285f1bae3f27010f533dab9598cc1cdb57f7e51f4bc0bdd30c9d55afe0179be2b87a27726b7500",
             "metadata": "b0"
           },
           {
             "name": "68 bytes",
             "schemeId": 3,
             "stealthAddress": "6b22737460657d298afef09fcd8a714fa65f6150",
-            "ephemeralPubKey": "02466d7fcae563e5cb09a0d1870bb580344804617879a14949cf22285f1bae3f270144b28f1608bbed387bfd79cfe4896dc4b5b5580f34850ab468937d6bf37d7b000700",
+            "ephemeralPubKey": "02466d7fcae563e5cb09a0d1870bb580344804617879a14949cf22285f1bae3f27010f533dab9598cc1cdb57f7e51f4bc0bdd30c9d55afe0179be2b87a27726b75000700",
             "metadata": "b0"
           },
           {
@@ -191,63 +191,63 @@
             "name": "index 4045",
             "schemeId": 3,
             "stealthAddress": "6b22737460657d298afef09fcd8a714fa65f6150",
-            "ephemeralPubKey": "02466d7fcae563e5cb09a0d1870bb580344804617879a14949cf22285f1bae3f270144b28f1608bbed387bfd79cfe4896dc4b5b5580f34850ab468937d6bf37d7b0fcd",
+            "ephemeralPubKey": "02466d7fcae563e5cb09a0d1870bb580344804617879a14949cf22285f1bae3f27010f533dab9598cc1cdb57f7e51f4bc0bdd30c9d55afe0179be2b87a27726b750fcd",
             "metadata": "b0"
           },
           {
             "name": "index 4046",
             "schemeId": 3,
             "stealthAddress": "6b22737460657d298afef09fcd8a714fa65f6150",
-            "ephemeralPubKey": "02466d7fcae563e5cb09a0d1870bb580344804617879a14949cf22285f1bae3f270144b28f1608bbed387bfd79cfe4896dc4b5b5580f34850ab468937d6bf37d7b0fce",
+            "ephemeralPubKey": "02466d7fcae563e5cb09a0d1870bb580344804617879a14949cf22285f1bae3f27010f533dab9598cc1cdb57f7e51f4bc0bdd30c9d55afe0179be2b87a27726b750fce",
             "metadata": "b0"
           },
           {
             "name": "index 65535",
             "schemeId": 3,
             "stealthAddress": "6b22737460657d298afef09fcd8a714fa65f6150",
-            "ephemeralPubKey": "02466d7fcae563e5cb09a0d1870bb580344804617879a14949cf22285f1bae3f270144b28f1608bbed387bfd79cfe4896dc4b5b5580f34850ab468937d6bf37d7bffff",
+            "ephemeralPubKey": "02466d7fcae563e5cb09a0d1870bb580344804617879a14949cf22285f1bae3f27010f533dab9598cc1cdb57f7e51f4bc0bdd30c9d55afe0179be2b87a27726b75ffff",
             "metadata": "b0"
           },
           {
             "name": "version 0x00",
             "schemeId": 3,
             "stealthAddress": "6b22737460657d298afef09fcd8a714fa65f6150",
-            "ephemeralPubKey": "02466d7fcae563e5cb09a0d1870bb580344804617879a14949cf22285f1bae3f270044b28f1608bbed387bfd79cfe4896dc4b5b5580f34850ab468937d6bf37d7b0007",
+            "ephemeralPubKey": "02466d7fcae563e5cb09a0d1870bb580344804617879a14949cf22285f1bae3f27000f533dab9598cc1cdb57f7e51f4bc0bdd30c9d55afe0179be2b87a27726b750007",
             "metadata": "b0"
           },
           {
             "name": "version 0x02",
             "schemeId": 3,
             "stealthAddress": "6b22737460657d298afef09fcd8a714fa65f6150",
-            "ephemeralPubKey": "02466d7fcae563e5cb09a0d1870bb580344804617879a14949cf22285f1bae3f270244b28f1608bbed387bfd79cfe4896dc4b5b5580f34850ab468937d6bf37d7b0007",
+            "ephemeralPubKey": "02466d7fcae563e5cb09a0d1870bb580344804617879a14949cf22285f1bae3f27020f533dab9598cc1cdb57f7e51f4bc0bdd30c9d55afe0179be2b87a27726b750007",
             "metadata": "b0"
           },
           {
             "name": "epk off the curve",
             "schemeId": 3,
             "stealthAddress": "6b22737460657d298afef09fcd8a714fa65f6150",
-            "ephemeralPubKey": "02ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0144b28f1608bbed387bfd79cfe4896dc4b5b5580f34850ab468937d6bf37d7b0007",
+            "ephemeralPubKey": "02ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff010f533dab9598cc1cdb57f7e51f4bc0bdd30c9d55afe0179be2b87a27726b750007",
             "metadata": "b0"
           },
           {
             "name": "no metadata",
             "schemeId": 3,
             "stealthAddress": "6b22737460657d298afef09fcd8a714fa65f6150",
-            "ephemeralPubKey": "02466d7fcae563e5cb09a0d1870bb580344804617879a14949cf22285f1bae3f270144b28f1608bbed387bfd79cfe4896dc4b5b5580f34850ab468937d6bf37d7b0007",
+            "ephemeralPubKey": "02466d7fcae563e5cb09a0d1870bb580344804617879a14949cf22285f1bae3f27010f533dab9598cc1cdb57f7e51f4bc0bdd30c9d55afe0179be2b87a27726b750007",
             "metadata": ""
           },
           {
             "name": "schemeId 5",
             "schemeId": 5,
             "stealthAddress": "6b22737460657d298afef09fcd8a714fa65f6150",
-            "ephemeralPubKey": "02466d7fcae563e5cb09a0d1870bb580344804617879a14949cf22285f1bae3f270144b28f1608bbed387bfd79cfe4896dc4b5b5580f34850ab468937d6bf37d7b0007",
+            "ephemeralPubKey": "02466d7fcae563e5cb09a0d1870bb580344804617879a14949cf22285f1bae3f27010f533dab9598cc1cdb57f7e51f4bc0bdd30c9d55afe0179be2b87a27726b750007",
             "metadata": "b0"
           },
           {
             "name": "schemeId 1",
             "schemeId": 1,
             "stealthAddress": "6b22737460657d298afef09fcd8a714fa65f6150",
-            "ephemeralPubKey": "02466d7fcae563e5cb09a0d1870bb580344804617879a14949cf22285f1bae3f270144b28f1608bbed387bfd79cfe4896dc4b5b5580f34850ab468937d6bf37d7b0007",
+            "ephemeralPubKey": "02466d7fcae563e5cb09a0d1870bb580344804617879a14949cf22285f1bae3f27010f533dab9598cc1cdb57f7e51f4bc0bdd30c9d55afe0179be2b87a27726b750007",
             "metadata": "b0"
           }
         ],
@@ -337,20 +337,28 @@
       }
     },
     "VB-04": {
-      "claim": "a scanner reads ct from the blob the announcement names, at its index, and matches the payment as ERC-KKKK Section 6 does; with no blob of that versioned hash in the announcement's block the announcement is a skip, and with the blob unobtainable it is held unresolved and nothing is reported",
+      "claim": "a scanner reads ct from the blob the announcement names, at its index, and matches the payment as ERC-8441 does; with no blob of that versioned hash in the announcement's block the announcement is a skip, and with the blob unobtainable it is held unresolved and nothing is reported",
       "given": {
         "blob_form": {
           "schemeId": 3,
           "stealthAddress": "6b22737460657d298afef09fcd8a714fa65f6150",
-          "ephemeralPubKey": "02466d7fcae563e5cb09a0d1870bb580344804617879a14949cf22285f1bae3f270144b28f1608bbed387bfd79cfe4896dc4b5b5580f34850ab468937d6bf37d7b0007",
+          "ephemeralPubKey": "02466d7fcae563e5cb09a0d1870bb580344804617879a14949cf22285f1bae3f27010f533dab9598cc1cdb57f7e51f4bc0bdd30c9d55afe0179be2b87a27726b750007",
           "metadata": "b0"
         },
         "blob_is": "VB-01's: zero except field elements 7 to 57",
-        "recipient_is": "V5-14's",
-        "acvp_decapsulation_tcId": 96
+        "acvp_decapsulation_tcId": 96,
+        "dk": "the expanded dk of NIST ACVP ML-KEM-encapDecap-FIPS203, decapsulation tcId 96",
+        "ek": "53f6257780c19d517f28682cd4b6bcdaf54fc16b4598035c98c4ab3710106a2c00994c34c151613b0cad6f622695b153a808ccdf557fcd2bc1b464c5018215d0c2939e08876112082e315eb12784c986022194c2d1c26eef643407279e406c381a03051de05a8c19847d20429e1b03dc301655d841614a1018561e273150a33c960ce3aaa7b04678394cf41ab439a04f93b79d0ff8279885b418764a0258378fe7824ad2c4318072fc4b6b08d7c4c77b523ac62b9b0480c6857a52eabd3f451ccc162a5798653f3c00c5ea417e41b4a943744f55734004346d188bb9f8c48df283557c21df888321f1124937364a3711bb603cfb71b5df83cf09a074cdec191b379a11188a401aa177d113f4c427b5334e16f45e316a375bb80dc2c65409c347df5bbc15507526938e14a61a262aba5b5487211b2e40e59112a601e326bb50d2c506eb0949d26134b2683a851f06339aed5946e60a72d869565a5c36d842c7fcc3bb327b5efb7bb678206212a40e12ba8161f6ca828350bee279e25724c2dc3f23da59dfec79016138089b21b4065b8cabc785d2caa3122e06141cffd514f025cdd4e4502a7a1bf34b1de316a85cb4b3666ab528e7441f2c75b3bcbebfd204007a211712b57eac9389d6bc508863c17663c34cb6173435d440c004e08ab48606eb259f21c20d0b3b172f505fe9070230ec4398f09cf72a51d7d6be3521b6b8355c8d65318814b508057231d45fa2827bdae12feb623efe579ce1ba46b86b9049ecb158676e17ec9d53d796d30112e6c70b329339c1dccedd873859e90690c72d8a49b2571cba2dc080154b2e8e23b69d0138ee545e9d44a7d10cd015a03bef9a5db0d86def38633da61727151a51317990368148298bf110cd271c4cd2b10ba9d99255c57227993ead474fc586aac8041d2a5a836d98515fbb4ca149b65ca936f9c9bbd4c5631cf75faf985e2a26c49265bd124766b38711bb471164f71f744c4452c813240bc535791c27a439b6f14a6dabc83f0496c1f55e6b2314359901165ac48b0c4dd0ea5e9059835eb5832617254ea42e88a0578332930929af8da7a771a3679fa8c0cd614e33288ccf021aa406507c4945a6e5a8c8924e80ca509283ae18377cf9c3c8ce53558e5b8c29a13648d73e57090ab14c2ae2e3a31139367eb959c2965959762715d41790227e8b824e53722997a324152c4e438bbb013c060e442ef5d740bd54bb1303320fb10afee54461d2adb4a356404c3a8efbb6d4f85be70060586492e2c506c1e6b6f6a028d0bc7f13d587e3c6a27c4c6a5149729322524497b220590dc3616a364474138136e47c8d9d763ea46641ac3b6f4b0339c8d1240b7650f2643b697a32ee8308bdd8595217ad42e8cc55415189863e071b6fa8669863d876e2920cea8c995346aa3a4795130857e775ce29703136a34981cc1413e161516ac456d8a5710220d456457a2a75339565f0559dbab3607f4c5cd525cb31419973cba5edd3ab4e9ba55d1981ad02b3fcb986bcb2ca0df83fb2d23e5d69bc649cc260970bb5b2858ad3a69ac7655c4a8312b52e699b4187145bd7cb992c696d3dc7c6680c5941dc350fc0204cb08744970d55428908040bf1e7b5b8ab70045ab654226eaa6930bfc83add518b84f71acc43b4c1094485d25611b53498e3adf7639aaf8a120890a8f16bb70a607b9d43396f0cb954658357f79a7b6cacc3a48b022c957a12c882fb517702a7f9607dfa4226a1e6c1296374f61938ff5841780b01163c6158f56751da193d7cc7c8463ab5b2ce14c6409bb72134524378dc2ca0f0a886062d4585cda9b72eaf37976d73ccba535dc7722bd106428978ab9176b6b2b95787c376c3fcbd045469a094577fd67c5c257e48559b1c29bd404394e2eb09ff20824af05cff79427618767c070f8da25f9271244f96557e0216d4413dc00c6fc5292153e9314610736343b629d971bc71b09150bb5cbc4ba34a4557424bec066bcc3993cc7634e2c6ac86a44e9fa1a720e755aa40c37d6159d3a105edd88ed9873f34c5864c1848d098347ce5288e933e4bbb15d0e4270f5c2df8b8a0482535051177badb2213013adc52c686095903136895f83cbf38199210424c455cec148b9152313a6129b95a11d70864b30a475dd04fbd137f32b78cdc5e44ebd86574083c13d1b0c180230061fae7aa849fe711f0bbcf14119fe25e",
+        "ek_source": "dk[1536:3104] per FIPS 203's expanded key layout, checked against the H(ek) at dk[3104:3136]",
+        "viewing_ec": "5353535353535353535353535353535353535353535353535353535353535353",
+        "viewing_pk_ec": "031428f3a3532ff4f1cac70f7292bfad06d1037f800ee8839b56ebba917a22e900",
+        "spending_pk": "03baf7689c0a3558fb604589036a8d1e4b685d909f6e0e2c6018a14049ae64ec26",
+        "recipient_is": "V5-14's: V5-10's viewing key with the KEM key of ACVP decapsulation tcId 96. ACVP gives that key only in expanded form, so an implementation that holds keys as (d, z) seeds starts from the ss_pq given here"
       },
       "expect": {
         "ct_read_is": "V5-14's ct",
+        "ss_ec": "ddb803ee8ebf261853b90befc7369982c2cb1b35c1b13d46eb21a1fdb8f816bc",
+        "ss_pq": "91506f4450236174dcb806f20cff58cf9682fcafa08a86c49757763ecf9a5483",
         "ss_3": "7347651b1db71d68bf911711196d441d335d2398bb38d015b6c3f0d1bfe01a75",
         "view_tag": "b0",
         "address": "6b22737460657d298afef09fcd8a714fa65f6150",
@@ -375,19 +383,19 @@
       }
     },
     "VB-05": {
-      "claim": "a held announcement reports nothing until data delivered for it authenticates under ERC-KKKK Section 6: epk || ct from anyone, the same payment announced again in the calldata form, or a blob checked against its versioned hash. Data that does not authenticate leaves it held, and the channel is opened once",
+      "claim": "a held announcement reports nothing until data delivered for it authenticates under ERC-8441's match: epk || ct from anyone, the same payment announced again in the calldata form, or a blob checked against its versioned hash. Data that does not authenticate leaves it held, and the channel is opened once",
       "given": {
         "held": {
           "honest": {
             "schemeId": 3,
             "stealthAddress": "6b22737460657d298afef09fcd8a714fa65f6150",
-            "ephemeralPubKey": "02466d7fcae563e5cb09a0d1870bb580344804617879a14949cf22285f1bae3f270144b28f1608bbed387bfd79cfe4896dc4b5b5580f34850ab468937d6bf37d7b0007",
+            "ephemeralPubKey": "02466d7fcae563e5cb09a0d1870bb580344804617879a14949cf22285f1bae3f27010f533dab9598cc1cdb57f7e51f4bc0bdd30c9d55afe0179be2b87a27726b750007",
             "metadata": "b0"
           },
           "lie": {
             "schemeId": 3,
             "stealthAddress": "38be41d0afecf912bca1e07cbdcfe5a6e023bb4e",
-            "ephemeralPubKey": "02466d7fcae563e5cb09a0d1870bb580344804617879a14949cf22285f1bae3f270144b28f1608bbed387bfd79cfe4896dc4b5b5580f34850ab468937d6bf37d7b0007",
+            "ephemeralPubKey": "02466d7fcae563e5cb09a0d1870bb580344804617879a14949cf22285f1bae3f27010f533dab9598cc1cdb57f7e51f4bc0bdd30c9d55afe0179be2b87a27726b750007",
             "metadata": "b0"
           }
         },
@@ -410,7 +418,7 @@
           "metadata": "2c"
         },
         "verified_blob_is": "VB-01's blob, checked against the versioned hash by the caller",
-        "recipient_is": "V5-14's",
+        "recipient_is": "VB-04's",
         "sequences": [
           {
             "name": "late_delivery",
