@@ -70,7 +70,7 @@ ERC-8441 is normative for the payment, its match and its spend, which this ERC d
 
 ### 2. The options entry
 
-A recipient registered under `schemeId` 3 takes options by registering with ERC-6538
+A recipient registered under `schemeId` 3 takes options by registering with ERC-6538:
 
 ```
 registerKeys(5, entry)
@@ -180,7 +180,7 @@ then ERC-8441's match, with epk || ct in place of ephemeralPubKey
 3. **The blob cannot be obtained**, because it was pruned or is not served:
    the announcement is unresolved (Section 7).
    The scanner MUST NOT report a payment for it, and MUST NOT treat it as a skip.
-   It is not a match, so no other option acts on it, e.g., it opens no channel under ERC-KKKK.
+   It is not a match, so no other option acts on it: under ERC-KKKK, for example, it opens no channel.
 
 The view tag is a function of `ss_3`, which needs `ct`,
 so a scanner reads the ciphertext of every blob-form announcement it scans before it can decide any of them.
@@ -219,8 +219,8 @@ The scanner does not need to trust whoever delivers the data:
 and a blob authenticates against the versioned hash its block committed to.
 A new payment does not resolve an old one: the old payment's stealth key needs the old payment secret.
 
-A match on resolution is the match of a payment published in block `B`, found late.
-Under ERC-KKKK, e.g., it opens the payment's channel then,
+A payment matched on resolution was published in block `B`.
+Under ERC-KKKK, for example, it opens its channel then,
 and the scanner scans the channel's memos published since block `B` (ERC-KKKK Section 6).
 A scanner MAY stop holding an unresolved announcement.
 It can then no longer resolve it from delivered `epk || ct`:
@@ -278,7 +278,7 @@ ERC-KKKK and this ERC each define one bit of the same entry,
 so one registration of one storage slot carries both options,
 and neither ERC requires the other.
 Both state the entry's rules in the same words,
-so a sender that implements one of them reads an entry as a sender that implements both does.
+so every sender reads an entry the same way, whichever of the two ERCs it implements.
 
 ### Why the blob form is the same payment
 

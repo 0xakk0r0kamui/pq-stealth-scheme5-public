@@ -63,7 +63,7 @@ ERC-8441 is normative for them.
 
 ### 2. The options entry
 
-A recipient registered under `schemeId` 3 takes options by registering with ERC-6538
+A recipient registered under `schemeId` 3 takes options by registering with ERC-6538:
 
 ```
 registerKeys(5, entry)
@@ -292,7 +292,7 @@ ERC-BBBB and this ERC each define one bit of the same entry,
 so one registration of one storage slot carries both options,
 and neither ERC requires the other.
 Both state the entry's rules in the same words,
-so a sender that implements one of them reads an entry as a sender that implements both does.
+so every sender reads an entry the same way, whichever of the two ERCs it implements.
 
 ### Why every `schemeId` 3 payment opens a channel, with no signal on-chain
 
@@ -320,15 +320,16 @@ so a wallet implements the exchange once.
 
 This section is not normative.
 
-If a recipient loses an opening's ciphertext,
-the opening's own payment and every memo on its channel stay unusable until the ciphertext is recovered.
+If a recipient cannot obtain an opening's ciphertext,
+the opening's own payment and every memo on its channel stay unusable until it does.
 Calldata and event logs are not kept forever:
 under [EIP-4444](./eip-4444.md), execution clients may stop serving old history,
 and clients have begun to let operators drop the history from before the Merge.
 Under ERC-BBBB the ciphertext is in a blob, which is pruned after about 18 days.
 Hence a sender that keeps a channel keeps the opening's `epk || ct` (Section 5),
-and can send it to a recipient who missed it, off-chain or by announcing the same payment again,
-which Section 6 treats as a replay.
+and can send it to a recipient who missed it, off-chain or by announcing the same payment again.
+Section 6 opens the channel from a later delivery as from the first,
+and treats a delivery for a channel the scanner already holds as a replay.
 
 `k_pairwise` depends only on the opening,
 so a recipient who registers new `schemeId` 3 keys keeps every open channel:
