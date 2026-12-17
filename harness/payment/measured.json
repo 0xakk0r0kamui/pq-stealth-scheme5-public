@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "benchmark": "payment",
+  "environment": {
+    "hardfork": "prague",
+    "announcer_address": "0x55649E01B5Df198D18D95b5cc5051630cfD45564",
+    "announcer_code_sha256": "97b1a2b6e83d4d2d1184c28bfafe24df2463fcaec94e655b2b56ba5fc52a1b17"
+  },
+  "fixture": {
+    "name": "scheme5-demo",
+    "sha256": "a17ae7b0cb2efc88c854624261a4228ac29c1ffb7c93423237ff981196fecae1"
+  },
+  "results": [
+    {
+      "name": "scheme3_opening",
+      "scheme_id": 3,
+      "kind": "real_sample",
+      "counter": 0,
+      "transactions": {
+        "announce": {
+          "calldata_bytes": 1860,
+          "zero_bytes": 241,
+          "gas_used": 88170
+        },
+        "fund": {
+          "gas_used": 21000
+        },
+        "spend": {
+          "gas_used": 21000
+        }
+      }
+    },
+    {
+      "name": "scheme5_memo",
+      "scheme_id": 5,
+      "kind": "real_sample",
+      "counter": 1,
+      "transactions": {
+        "announce": {
+          "calldata_bytes": 228,
+          "zero_bytes": 199,
+          "gas_used": 26961
+        },
+        "fund": {
+          "gas_used": 21000
+        },
+        "spend": {
+          "gas_used": 21000
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "benchmark": "registration",
+  "environment": {
+    "hardfork": "prague",
+    "contract_address": "0x6538E6bf4B0eBd30A8Ea093027Ac2422ce5d6538",
+    "contract_code_sha256": "aacd1016938b107361de63f20c358350de9f78fa6033b7727853f0229c94b82f"
+  },
+  "fixture": {
+    "name": "scheme5-demo",
+    "sha256": "a17ae7b0cb2efc88c854624261a4228ac29c1ffb7c93423237ff981196fecae1"
+  },
+  "results": [
+    {
+      "name": "classical_reference",
+      "scheme_id": 1,
+      "kind": "constructed_reference",
+      "meta_address_bytes": 66,
+      "payload_zero_bytes": 0,
+      "upper_bound_gas": 115310,
+      "transaction": {
+        "calldata_bytes": 196,
+        "zero_bytes": 123,
+        "gas_used": 115310
+      }
+    },
+    {
+      "name": "scheme3_real_sample",
+      "scheme_id": 3,
+      "kind": "real_sample",
+      "meta_address_bytes": 1634,
+      "payload_zero_bytes": 5,
+      "upper_bound_gas": 1240319,
+      "transaction": {
+        "calldata_bytes": 1764,
+        "zero_bytes": 127,
+        "gas_used": 1240259
+      }
+    },
+    {
+      "name": "scheme5_real_sample",
+      "scheme_id": 5,
+      "kind": "real_sample",
+      "meta_address_bytes": 1,
+      "payload_zero_bytes": 0,
+      "upper_bound_gas": 47181,
+      "transaction": {
+        "calldata_bytes": 132,
+        "zero_bytes": 124,
+        "gas_used": 47181
+      }
+    }
+  ]
+}

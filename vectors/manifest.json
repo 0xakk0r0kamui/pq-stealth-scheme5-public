@@ -1,0 +1,44 @@
+{
+  "_what": "sha256 per emitted file. the conformance runner verifies these where a tree carries one, and `gen_vectors.py --check` re-derives every rebuildable row from the specification either way -- fixture/manifest CONSISTENCY, not adversarial integrity: this manifest lives in the same tree as the fixtures, so an editor who changes a fixture can rehash it here in the same commit. What it catches is the accidental or incomplete edit. Protection against deliberate oracle replacement comes from provenance -- the committed generator, the blinded re-derivation, the NIST-oracled rows.",
+  "tier1_source": {
+    "ML-KEM-keyGen-FIPS203": {
+      "url": "https://raw.githubusercontent.com/usnistgov/ACVP-Server/c719d09ba78c58c8a2083f0967c23fafb2e088bc/gen-val/json-files/ML-KEM-keyGen-FIPS203/internalProjection.json",
+      "sha256_of_upstream_file": "1708c2d54d17a53577cd56694c002ef7a6687baaf05d567a077fee770a56d713",
+      "bytes": 558841,
+      "fetched": "2026-12-14"
+    },
+    "ML-KEM-encapDecap-FIPS203": {
+      "url": "https://raw.githubusercontent.com/usnistgov/ACVP-Server/c719d09ba78c58c8a2083f0967c23fafb2e088bc/gen-val/json-files/ML-KEM-encapDecap-FIPS203/internalProjection.json",
+      "sha256_of_upstream_file": "42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055",
+      "bytes": 1466549,
+      "fetched": "2026-12-14"
+    }
+  },
+  "files": {
+    "section-1.json": {
+      "sha256": "a44f202dac2fbcb321d5dd3c70b817aef39fa2f232ebaa363c895515efa331f1",
+      "rows_in_plan": 6,
+      "rows_present": 6
+    },
+    "section-2.json": {
+      "sha256": "c5e60c1e1efb0c9a8f7f98e61831a9727d2f9a2cdc52239ccf2ad38980fee9fc",
+      "rows_in_plan": 6,
+      "rows_present": 6
+    },
+    "section-3.json": {
+      "sha256": "d41ca44a7b671f659da15f801c6b49f5c1a984c848a7dd6b08aa3102a456e9fd",
+      "rows_in_plan": 2,
+      "rows_present": 2
+    },
+    "section-4.json": {
+      "sha256": "31bbe15682c2aa98f1d93fc6d6f55ab73fd2827ec363575ea077392182217746",
+      "rows_in_plan": 11,
+      "rows_present": 11
+    },
+    "section-5.json": {
+      "sha256": "ff573fc0262c3e77a754c338f633d5738bee316cce707b1dd6e62d634e9b97c9",
+      "rows_in_plan": 5,
+      "rows_present": 5
+    }
+  }
+}
