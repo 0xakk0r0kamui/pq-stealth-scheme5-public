@@ -5,29 +5,8 @@
 # are shared with the schemeId 3 tree (ERC-8441), checked by `tools/check_shared.py`.
 # `channel` is schemeId 5's channel and the two ERC-8441 options.
 #
-# **Eleven direct external crates**, each with a concrete role. The five
-# cryptographic ones:
-#
-#   * `k256`      secp256k1. The SEC1 `0x05` compact-tag hazard -- stated by ERC-8441 -- is a
-#                 property of THIS stack; a different curve library would not reproduce the
-#                 defect it warns about.
-#   * `ml-kem`    ML-KEM-1024. ERC-KKKK §3 requires seed-form keygen (`KeyGen_internal`), and the
-#                 vectors and this implementation's reproducible fixtures need
-#                 `Encaps_internal`, so a library exposing only `Encaps`/`KeyGen` would not do.
-#   * `sha2`      SHA-256, for the offset, the view tag and each payment secret.
-#   * `sha3`      SHA3-256 for the channel-key combiner, and Keccak-256 for the address. Both live here,
-#                 and the difference between them is ONE PADDING BYTE -- which is why the drafts
-#                 name keccak256 and SHA3-256 separately and why a vector pins them apart.
-#
-# The others: `hkdf` (the wallet seed KDF), `getrandom` (an opening's CSPRNG),
-# `zeroize` (owned secret buffers), `secrecy` (redacted spending-key export), plus
-# `hex` and `serde_json`, which
-# move fixture bytes in and out of the conformance JSON and touch no cryptography. **Those
-# two are declared for
-# the crates that read fixtures**, so a workspace trimmed to crates that do not read them
-# resolves without them and they are absent from its lock file -- declared here, unused
-# there, which is the correct outcome rather than a stale declaration.
-#
+# RustCrypto provides secp256k1, ML-KEM-1024, SHA-2, SHA-3, Keccak and HKDF.
+# Only tests and examples need hex and serde_json.
 # **None is formally verified**, and the specification's trustlessness argument asks for that
 # eventually; this is the honest state and not the end state.
 #
@@ -61,24 +40,19 @@ members = [
 
 [workspace.package]
 edition = "2024"
-rust-version = "1.85"
+rust-version = "1.89"
 license = "Apache-2.0"
 publish = false
 
 [workspace.dependencies]
-# Pinned to the versions the schemeId 3 tree uses, so a divergence between the two
-# implementations cannot be a dependency-version difference.
+# Keep these requirements and the resolved versions in Cargo.lock aligned with Scheme 3.
 k256 = { version = "0.13", default-features = false, features = ["ecdh", "arithmetic"] }
-ml-kem = { version = "0.3.2", default-features = false, features = ["alloc", "zeroize"] }
+ml-kem = { version = "0.3.8", default-features = false, features = ["alloc", "zeroize"] }
 sha2 = { version = "0.10", default-features = false }
 sha3 = { version = "0.10", default-features = false, features = ["zeroize"] }
 zeroize = { version = "1.9", default-features = false, features = ["alloc"] }
 secrecy = { version = "0.10.3", default-features = false }
-# Keygen seed derivation from a master key (`pqsa_core::keygen_seed`), for wallets. It is not
-# part of the ERC, and the harness does not use it: the harness's keys come from a fixed seed.
-#
-# RustCrypto's rather than hand-rolled. The golden bytes in `crates/core` pin this crate's own
-# output; nothing in the tree checks them against an independent HKDF.
+# Wallet and harness key derivation, outside the wire protocol.
 hkdf = { version = "0.12", default-features = false }
 # The operating system's CSPRNG, for an opening's `esk` and ML-KEM's `m` (ERC-KKKK §5). Fallible,
 # so an RNG failure is an error rather than a panic.

@@ -10,12 +10,12 @@ use super::sap::*;
 use super::scheme3::{self, MetaAddress, Opening};
 use pqsa_core::{Bytes32, Error};
 use pqsa_ec::CompressedPoint;
-use pqsa_kem::{Kem, MlKem1024};
+use pqsa_kem::MlKem1024;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use sha3::Sha3_256;
 use std::collections::BTreeSet;
-use std::sync::OnceLock;
+use std::sync::{LazyLock, OnceLock};
 use zeroize::Zeroizing;
 
 const SECTION_1: &str = include_str!("../../../vectors/section-1.json");
@@ -23,7 +23,6 @@ const SECTION_2: &str = include_str!("../../../vectors/section-2.json");
 const SECTION_3: &str = include_str!("../../../vectors/section-3.json");
 const SECTION_4: &str = include_str!("../../../vectors/section-4.json");
 const SECTION_5: &str = include_str!("../../../vectors/section-5.json");
-const ACVP: &str = include_str!("../../../vectors/tier1/ml-kem-1024-acvp.json");
 
 // ERC-WWWW §1. The identifiers are ERC-8441's, which has no V1-06.
 const SECTION_1_CASES: &[&str] = &["V1-01", "V1-02", "V1-03", "V1-04", "V1-05", "V1-07"];
@@ -68,18 +67,28 @@ fn section_5() -> &'static Value {
     DOC.get_or_init(|| parse(SECTION_5))
 }
 
-fn acvp() -> &'static Value {
-    static DOC: OnceLock<Value> = OnceLock::new();
-    DOC.get_or_init(|| parse(ACVP))
-}
-
-fn acvp_case(section: &str, tc_id: u64) -> &'static Value {
-    obj(acvp(), section)
+fn acvp_case(operation: &str, tc_id: u64) -> &'static Value {
+    static KEYGEN: LazyLock<Value> =
+        LazyLock::new(|| parse(include_str!("../../kem/tests/acvp/keyGen.json")));
+    static ENCAP_DECAP: LazyLock<Value> =
+        LazyLock::new(|| parse(include_str!("../../kem/tests/acvp/encapDecap.json")));
+    let doc = if operation == "keyGen" {
+        &*KEYGEN
+    } else {
+        &*ENCAP_DECAP
+    };
+    assert_eq!(doc["revision"], "FIPS203");
+    doc["testGroups"]
         .as_array()
-        .unwrap_or_else(|| panic!("ACVP {section} is an array"))
+        .unwrap()
         .iter()
+        .filter(|g| {
+            g["parameterSet"] == "ML-KEM-1024"
+                && g.get("function").unwrap_or(&doc["mode"]) == operation
+        })
+        .flat_map(|g| g["tests"].as_array().unwrap())
         .find(|case| u64_field(case, "tcId") == tc_id)
-        .unwrap_or_else(|| panic!("no ACVP {section} case has tcId {tc_id}"))
+        .unwrap_or_else(|| panic!("missing ACVP {operation} tcId {tc_id}"))
 }
 
 /// `ek` out of an ACVP decapsulation case's 3 168-byte expanded `dk`: FIPS 203 puts it at
@@ -595,12 +604,8 @@ fn v5_10_recipient_keys_match_nist_ek() {
     );
     assert_eq!(encode(&*tracking.to_bytes()), s(expect, "tracking"));
     assert_eq!(encode(&*master.spending_seed), s(expect, "master"));
-    let nist = obj(acvp(), "keygen")
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|c| [hx(c, "d"), hx(c, "z")].concat() == seed[64..])
-        .expect("an ACVP keygen case");
+    let nist = acvp_case("keyGen", 52);
+    assert_eq!([hx(nist, "d"), hx(nist, "z")].concat(), seed[64..]);
     assert_eq!(meta.ek(), hx(nist, "ek").as_slice(), "ek is NIST's");
 }
 

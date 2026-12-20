@@ -24,7 +24,7 @@
 
 use pqsa_core::{Bytes32, Error, VIEW_TAG_BYTES, reject_if_spending_key_is_delegated};
 use pqsa_ec::CompressedPoint;
-use pqsa_kem::{Kem, MlKem1024};
+use pqsa_kem::MlKem1024;
 use sha3::{Digest, Sha3_256};
 use zeroize::Zeroizing;
 

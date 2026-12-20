@@ -73,7 +73,7 @@
 
 use pqsa_core::{Error, VIEW_TAG_BYTES};
 use pqsa_ec::CompressedPoint;
-use pqsa_kem::{Kem, MlKem1024};
+use pqsa_kem::MlKem1024;
 use sha2::{Digest, Sha256};
 
 use crate::sap::{Match, ScannerChannels};

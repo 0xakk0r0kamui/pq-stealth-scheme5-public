@@ -5,7 +5,7 @@ use super::pairwise::*;
 use super::sap::*;
 use super::scheme3::{self, MetaAddress, Opening, Scanner};
 use pqsa_core::Error;
-use pqsa_kem::{Kem, MlKem1024};
+use pqsa_kem::MlKem1024;
 use zeroize::Zeroizing;
 
 /// Spending scalar 0x11.., viewing scalar, then the `(d, z)` of ACVP keygen tcId 51.

@@ -248,19 +248,10 @@ def kem_encaps(ek: bytes, m: bytes) -> tuple[bytes, bytes]:
     assert len(m) == 32, f"m is 32 bytes, got {len(m)}"
     ss, ct = _ML_KEM_1024._encaps_internal(ek, m)
     return ct, ss
+
+
 def kem_decaps_expanded(dk: bytes, ct: bytes) -> bytes:
-    """`ML-KEM.Decaps(dk, ct)` from the EXPANDED 3 168-byte key.
-
-    **This exists for one purpose: consuming NIST's ACVP decapsulation cases**, whose `dk` is
-    the expanded form. §2.1 makes the tracking key carry the 64-byte `(d, z)` seed, and the
-    difference is what makes a delegated tracking key 96 bytes rather than 3 200 -- so no
-    derivation in this repository takes this path, and `kem_decaps` above is the one our vectors
-    use.
-
-    Kept separate rather than folded into `kem_decaps` with a length switch, because a function
-    that silently accepts either representation is a function through which the expanded form
-    can reach a fixture. §2.1's delegated object is defined by its exact contents.
-    """
+    """Check NIST cases that supply a 3168-byte expanded dk without a (d, z) seed."""
     assert len(dk) == 3168, f"the expanded dk is 3 168 bytes, got {len(dk)}"
     return _ML_KEM_1024.decaps(dk, ct)
 
@@ -275,24 +266,24 @@ def acvp_selftest(tier1: dict) -> list[str]:
     if not have_kem():
         return []
     bad: list[str] = []
-    for c in tier1.get("keygen", []):
+    for c in tier1["keyGen"].values():
         ek, _dk = kem_keygen(bytes.fromhex(c["d"] + c["z"]))
-        if ek.hex() != c["ek"]:
+        if ek != bytes.fromhex(c["ek"]):
             bad.append(f"keyGen tcId {c['tcId']}: ek disagrees with ACVP")
-    for c in tier1.get("encapsulation", []):
+    for c in tier1["encapsulation"].values():
         ct, ss = kem_encaps(bytes.fromhex(c["ek"]), bytes.fromhex(c["m"]))
-        if ct.hex() != c["c"]:
+        if ct != bytes.fromhex(c["c"]):
             bad.append(f"encaps tcId {c['tcId']}: ct disagrees with ACVP")
-        if ss.hex() != c["k"]:
+        if ss != bytes.fromhex(c["k"]):
             bad.append(f"encaps tcId {c['tcId']}: ss disagrees with ACVP")
     # DECAPSULATION, deliberately. Without it a KEM with correct keygen and encapsulation for
     # the sampled cases, and a subtly wrong decapsulation path, would pass the advertised
     # oracle. Five of these cases are `modified ciphertext`, which is IMPLICIT REJECTION
     # against NIST's own expected secret -- the behaviour §2.4's required address comparison
     # rests on, the subject of fixture V3-14, and this is its only external check.
-    for c in tier1.get("decapsulation", []):
+    for c in tier1["decapsulation"].values():
         ss = kem_decaps_expanded(bytes.fromhex(c["dk"]), bytes.fromhex(c["c"]))
-        if ss.hex() != c["k"]:
+        if ss != bytes.fromhex(c["k"]):
             bad.append(f"decaps tcId {c['tcId']} ({c['reason']}): ss disagrees with ACVP")
     return bad
 

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -25,6 +26,7 @@ ROOT = TOOLS.parent
 TOOL = TOOLS / "gen_vectors.py"
 sys.path.insert(0, str(TOOLS))
 
+import gen_vectors as gv  # noqa: E402
 import vecprim as vp  # noqa: E402
 
 FAILED: list[str] = []
@@ -38,18 +40,15 @@ def case(name: str, got, want) -> None:
         FAILED.append(name)
 
 
-def tree(plan: str, tier1: dict | None = "keep") -> Path:
-    """A synthetic root. `tier1=None` omits ACVP."""
+def tree(plan: str, *, with_acvp: bool = True) -> Path:
+    """A synthetic root with the same NIST inputs as the generator."""
     tmp = Path(tempfile.mkdtemp())
-    (tmp / "vectors" / "tier1").mkdir(parents=True)
+    (tmp / "vectors").mkdir()
     (tmp / "vectors" / "PLAN.md").write_text(plan, encoding="utf-8")
-    if tier1 == "keep":
-        real = ROOT / "vectors/tier1/ml-kem-1024-acvp.json"
-        (tmp / "vectors/tier1/ml-kem-1024-acvp.json").write_text(
-            real.read_text(encoding="utf-8"), encoding="utf-8")
-    elif tier1 is not None:
-        (tmp / "vectors/tier1/ml-kem-1024-acvp.json").write_text(
-            json.dumps(tier1), encoding="utf-8")
+    if with_acvp:
+        (tmp / gv.ACVP).mkdir(parents=True)
+        for filename in gv.PROJECTIONS:
+            shutil.copyfile(ROOT / gv.ACVP / filename, tmp / gv.ACVP / filename)
     return tmp
 
 
@@ -172,7 +171,6 @@ def main() -> int:
          "silence about a row" in out, True)
 
     print("\nthe supported group set is fail-closed")
-    import gen_vectors as gv  # noqa: E402  -- always present; it is the tool under test
     case("the generator supports exactly the shipped sections", gv.GROUPS,
          ("1", "2", "3", "4", "5"))
     rc, out = run(tree(plan_of(**{"1": ["V1-01"]})))
@@ -239,7 +237,7 @@ def main() -> int:
     case("and the files are ordered by name", list(man["files"]), sorted(man["files"]))
 
     print("\nthe vendored NIST file is required, never substituted")
-    rc, out = run(tree(plan_of(**only(**{"1": ["V1-01"]})), tier1=None))
+    rc, out = run(tree(plan_of(**only(**{"1": ["V1-01"]})), with_acvp=False))
     case("a missing tier-1 file exits 2", rc, 2)
     case("and says tier 1 is NIST's", "does not compute it" in out, True)
 
@@ -300,13 +298,14 @@ def main() -> int:
                                         "V5-16"],
                                   "5": ["VB-01", "VB-02", "VB-03", "VB-04", "VB-05"]})))
     run(root)
-    acvp = json.loads((root / "vectors/tier1/ml-kem-1024-acvp.json").read_text())
-    known = {x["ek"] for x in acvp["keygen"]}
-    known |= {x[k] for x in acvp["encapsulation"] for k in ("ek", "m", "c", "k")}
-    known |= {x[k] for x in acvp["decapsulation"] for k in ("c", "k")}
-    # FIPS 203's expanded dk carries ek at [1536:3104]; V5-14 and V5-15 take it from there.
-    known |= {x["dk"][2 * 1536:2 * 3104] for x in acvp["decapsulation"]}
-    known |= {x["ek"] for x in acvp["encapsulation_key_check"]}
+    acvp = gv.tier1(root)
+    known = {x["ek"] for x in acvp["keyGen"].values()}
+    known |= {x[k] for x in acvp["encapsulation"].values() for k in ("ek", "m", "c", "k")}
+    known |= {x[k] for x in acvp["decapsulation"].values() for k in ("c", "k")}
+    # FIPS 203's expanded dk carries ek at [1536:3104].
+    known |= {x["dk"][2 * 1536:2 * 3104] for x in acvp["decapsulation"].values()}
+    known |= {x["ek"] for x in acvp["encapsulationKeyCheck"].values()}
+    known = {value.lower() for value in known}
     body = {**json.loads((root / "vectors/section-2.json").read_text())["vectors"],
             **json.loads((root / "vectors/section-4.json").read_text())["vectors"],
             **json.loads((root / "vectors/section-5.json").read_text())["vectors"]}
@@ -316,10 +315,9 @@ def main() -> int:
     field15 = bytes.fromhex(ann15["ephemeralPubKey"])
     case("V5-15 uses ERC-8441's 1601-byte ephemeralPubKey", len(field15), 1601)
     case("V5-15's opening is announced under schemeId 3", ann15["schemeId"], 3)
-    dc15 = next(x for x in acvp["decapsulation"]
-                if x["tcId"] == v15["given"]["acvp_decapsulation_tcId"])
+    dc15 = acvp["decapsulation"][v15["given"]["acvp_decapsulation_tcId"]]
     case("V5-15 takes a modified-ciphertext case", dc15["reason"], "modified ciphertext")
-    case("V5-15 carries its ACVP ciphertext after epk", field15[33:].hex(), dc15["c"])
+    case("V5-15 carries its ACVP ciphertext after epk", field15[33:], bytes.fromhex(dc15["c"]))
     case("V5-15 carries a one-byte metadata tag",
          len(bytes.fromhex(ann15["metadata"])), 1)
     case("V5-15 supplies the announced address",
@@ -357,7 +355,7 @@ def main() -> int:
     case("--check on a freshly generated tree passes", rc, 0)
     case("and says so", "matches a fresh generation" in out, True)
     # Compared before against after rather than against a literal list: the temp tree also
-    # holds PLAN.md and tier1/, and a literal expectation would be asserting the fixture's
+    # holds PLAN.md and the NIST inputs, and a literal expectation would be asserting the fixture's
     # shape instead of the tool's behaviour.
     before = sorted(str(q.relative_to(root)) for q in root.rglob("*"))
     run(root, "--check")

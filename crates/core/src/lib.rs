@@ -27,7 +27,7 @@ pub type Bytes32 = [u8; 32];
 /// Domain separator for the sender-entropy derivation. Not from the ERC -- see the module note.
 const DS_SENDER: &[u8] = b"pq-stealth/sender-seed/v1";
 
-/// KEM name for the deployed path. `kem_id` length-prefixes it. Not from the ERC.
+/// KEM name for the deterministic sender stream. `kem_id` length-prefixes it.
 const KEM_NAME: &[u8] = b"ML-KEM-1024";
 
 /// View-tag width in bytes. §1.

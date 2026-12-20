@@ -6,8 +6,8 @@ Exit 0 if every row in every supported plan section is emitted, 1 on a coverage 
 failure, and 2 on a usage error.
 
 A fixture derived from the code it validates tests only self-consistency. So this generator
-imports `tools/vecprim.py`, arithmetic written from the standards, and the vendored NIST ACVP
-file, and nothing from `crates/`.
+imports `tools/vecprim.py`, arithmetic written from the standards, and the NIST ACVP data
+vendored in `crates/kem/tests/acvp/`.
 
 The row list is read off `vectors/PLAN.md`, not written here. A generator with its own list of
 ids could emit a set that disagrees with the plan and still report success, and the plan is
@@ -32,7 +32,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vecprim as vp  # noqa: E402
 
 PLAN = Path("vectors/PLAN.md")
-TIER1 = Path("vectors/tier1/ml-kem-1024-acvp.json")
+ACVP = Path("crates/kem/tests/acvp")
+PROJECTIONS = ("keyGen.json", "encapDecap.json")
 
 # ML-KEM-1024's lengths, from FIPS 203 with k = 4, du = 11, dv = 5: ek = 384k + 32 and
 # ct = 32(du*k + dv). The expanded dk is dk_pke(384k) || ek || H(ek)(32) || z(32), which is
@@ -170,7 +171,26 @@ def not_a_fixture(cell: str) -> bool:
 
 
 def tier1(root: Path) -> dict:
-    return json.loads((root / TIER1).read_text(encoding="utf-8"))
+    """Index the original FIPS203 cases by operation and tcId. The tr1 revision reuses IDs."""
+    cases = {"sources": {}}
+    for filename in PROJECTIONS:
+        path = ACVP / filename
+        data = (root / path).read_bytes()
+        cases["sources"][path.as_posix()] = hashlib.sha256(data).hexdigest()
+        doc = json.loads(data)
+        if doc["revision"] != "FIPS203" or doc["algorithm"] != "ML-KEM":
+            raise ValueError(f"unexpected ACVP projection at {path}")
+        for group in doc["testGroups"]:
+            if group["parameterSet"] != "ML-KEM-1024":
+                continue
+            operation = group.get("function", doc["mode"])
+            rows = cases.setdefault(operation, {})
+            for case in group["tests"]:
+                tc_id = case["tcId"]
+                if tc_id in rows:
+                    raise ValueError(f"duplicate ML-KEM-1024 {operation} tcId {tc_id}")
+                rows[tc_id] = case
+    return cases
 
 
 def hx(b: bytes) -> str:
@@ -403,7 +423,7 @@ def channel_rows(t1: dict) -> dict[str, dict]:
     """Every row of Sections 2 to 5: each starts from V5-12's key, V5-14's opening or
     V5-10's meta-address."""
     v: dict[str, dict] = {}
-    en = t1["encapsulation"][0]
+    en = t1["encapsulation"][51]
     ek = bytes.fromhex(en["ek"])
     ct = bytes.fromhex(en["c"])
     ss_pq = bytes.fromhex(en["k"])
@@ -423,7 +443,7 @@ def channel_rows(t1: dict) -> dict[str, dict]:
     # viewing 0x53.., and the (d, z) of the second ACVP keyGen case, so its ek is NIST's.
     # ERC-8441's own vectors use spending 0x11.., viewing 0x33.. and the first keyGen case.
     spending_seed = bytes([0x51]) * 32
-    kg = t1["keygen"][1]
+    kg = t1["keyGen"][52]
     kem_seed = bytes.fromhex(kg["d"]) + bytes.fromhex(kg["z"])
     v_ec_seed = bytes([0x53]) * 32
     assert vp.encode_compressed(vp.mul(int.from_bytes(v_ec_seed, "big"))) == viewing_pk_ec
@@ -700,7 +720,7 @@ def channel_rows(t1: dict) -> dict[str, dict]:
                                       "ek": hx(ek)},
                             "esk": f"{esk:064x}",
                             "acvp_encapsulation_tcId": en["tcId"],
-                            "m": en["m"],
+                            "m": en["m"].lower(),
                             "parts_are": f"epk = esk*G and ss_ec = ECDH(esk, viewing_pk_ec).x, "
                                          f"viewing_pk_ec being V5-10's; ek, ct and ss_pq are "
                                          f"ACVP encapsulation tcId {en['tcId']}, "
@@ -719,11 +739,11 @@ def channel_rows(t1: dict) -> dict[str, dict]:
                               "33-byte compressed shared point in place of its x-coordinate "
                               "is the likeliest ECDH encoding error",
                   }}
-    ct2 = bytes.fromhex(t1["encapsulation"][1]["c"])
+    ct2 = bytes.fromhex(t1["encapsulation"][52]["c"])
     v["V5-12a"] = {"claim": "ct is bound in",
                    "given": {"ct_a": hx(ct), "ct_b": hx(ct2),
                              "ct_b_is": f"the c of ACVP encapsulation tcId "
-                                        f"{t1['encapsulation'][1]['tcId']}",
+                                        f"{t1['encapsulation'][52]['tcId']}",
                              "everything_else": "V5-12's parts"},
                    "expect": {"k_a": hx(k),
                               "k_b": hx(channel_key(ss_ec, ss_pq, epk, ct2, viewing_pk_ec, ek)),
@@ -779,7 +799,7 @@ def channel_rows(t1: dict) -> dict[str, dict]:
                                     "deriving the channel key from ss_3 alone, which hands the "
                                     "channel to anyone given that one payment's secret"}}
 
-    dv = next(c for c in t1["decapsulation"] if c["reason"] == "valid decapsulation")
+    dv = t1["decapsulation"][96]
     dk_v = bytes.fromhex(dv["dk"])
     ek_v = dk_v[EK_IN_DK]
     assert hashlib.sha3_256(ek_v).digest() == dk_v[H_EK_IN_DK], \
@@ -824,7 +844,7 @@ def channel_rows(t1: dict) -> dict[str, dict]:
                                     "such a scanner reports a payment at an address the "
                                     "announcement does not name, and opens a channel on it"}}
 
-    dc = next(c for c in t1["decapsulation"] if c["reason"] == "modified ciphertext")
+    dc = t1["decapsulation"][97]
     dk_r = bytes.fromhex(dc["dk"])
     ek_r = dk_r[EK_IN_DK]
     assert hashlib.sha3_256(ek_r).digest() == dk_r[H_EK_IN_DK], \
@@ -1280,10 +1300,12 @@ def main(argv: list[str]) -> int:
     if not (root / PLAN).is_file():
         print(f"usage error: no plan at {root / PLAN}", file=sys.stderr)
         return 2
-    if not (root / TIER1).is_file():
-        print(f"usage error: no vendored ACVP file at {root / TIER1}. Tier 1 is NIST's and "
-              f"this generator does not compute it.", file=sys.stderr)
-        return 2
+    for filename in PROJECTIONS:
+        path = root / ACVP / filename
+        if not path.is_file():
+            print(f"usage error: no vendored ACVP file at {path}. Tier 1 is NIST's and "
+                  "this generator does not compute it.", file=sys.stderr)
+            return 2
 
     rows = plan_rows(root)
     plan_groups = set(rows)
@@ -1321,10 +1343,10 @@ def main(argv: list[str]) -> int:
     # an absent optional implementation does not reduce generator coverage.
     if vp.have_kem():
         disagreements = vp.acvp_selftest(t1)
-        checks = (len(t1.get("keygen", []))
-                  + 2 * len(t1.get("encapsulation", []))
-                  + len(t1.get("decapsulation", [])))
-        rejections = sum(1 for c in t1.get("decapsulation", [])
+        checks = (len(t1["keyGen"])
+                  + 2 * len(t1["encapsulation"])
+                  + len(t1["decapsulation"]))
+        rejections = sum(1 for c in t1["decapsulation"].values()
                          if c.get("reason") == "modified ciphertext")
         print(f"ML-KEM: kyber-py, acceptance test against the vendored NIST ACVP file -- "
               f"{checks - len(disagreements)} matched, {len(disagreements)} differed "
