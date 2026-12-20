@@ -16,9 +16,9 @@ requires: 5564, 6538, 8441, WWWW
 This ERC specifies an option a recipient of [ERC-8441](./eip-8441.md) `schemeId` 3 payments can take,
 by setting one bit of a one-byte entry it registers with [ERC-6538](./eip-6538.md).
 With the option, every `schemeId` 3 payment to the recipient also opens a pairwise channel:
-both parties derive a channel key from the same hybrid secp256k1 and ML-KEM-1024 exchange as the payment's secret,
+both parties can derive a channel key from the same hybrid secp256k1 and ML-KEM-1024 exchange as the payment's secret,
 under a different domain separator.
-The sender can then pay the recipient again with [ERC-WWWW](./eip-WWWW.md)'s `schemeId` 5 memos, of one byte each.
+A sender that supports the option can then pay the recipient again with [ERC-WWWW](./eip-WWWW.md)'s `schemeId` 5 memos, of one byte each.
 The announcement is unchanged, and nothing on-chain marks a payment as an opening.
 
 ERC-8441 itself is unchanged.
@@ -34,15 +34,15 @@ The ciphertext is almost all of an ERC-8441 announcement:
 
 An ERC-8441 payment already performs a hybrid key exchange with its recipient.
 Deriving a channel key from the same exchange gives the payer and the recipient a channel
-without a second public-key operation, a second ciphertext, or a second registration,
-and a payer that pays the same recipient again announces one byte instead of 1602.
-That removes the ciphertext from every later payment to the same recipient,
+without a second public-key operation, a second ciphertext, or a per-channel registration,
+and a payer that pays again on that channel announces one byte instead of 1602.
+That removes the ciphertext from every later payment on that channel,
 but not from the first, and not from payments to recipients who are paid once.
 ERC-BBBB moves the ciphertext of those payments to a blob.
 
 A channel changes what a recipient's scanner has to do,
 so a sender needs to know the recipient has taken the option before it sends a memo.
-One registered byte tells the sender, without changing ERC-8441's own registration.
+The recipient registers a one-byte options entry under `schemeId` 5, separately from its `schemeId` 3 meta-address.
 
 ## Specification
 
@@ -242,9 +242,9 @@ The channel option meets ERC-WWWW Section 2 as follows:
 
 1. **Same inputs.** `k_pairwise` is a 32-byte digest, and `spending_pk` is the first field of the `schemeId` 3 meta-address.
 2. **Secrecy.** `k_pairwise` stays secret as long as either ML-KEM-1024 or secp256k1 ECDH does (Security Considerations).
-   The sender encapsulated to the recipient's registered keys,
-   so only the recipient, or a holder of its tracking key, can derive `k_pairwise`.
-   The recipient learns nothing about the sender: no key, account or registration.
+   The sender encapsulates to the recipient's registered keys.
+   Apart from the sender, only the recipient or a holder of its tracking key can derive `k_pairwise` from the opening.
+   Opening a channel requires no long-term sender key or sender registration.
 3. **Independence.** `ss_3` and `k_pairwise` are outputs of one hash under different domain separators,
    so neither gives the other.
    Disclosing one payment's `ss_3`, e.g., to show an auditor that payment, does not disclose the channel.
@@ -308,11 +308,10 @@ An opening that had to be marked, by a flag or a separate `schemeId`,
 would show observers which payments start a channel,
 and would make a sender choose between a plain payment and an opening before it knew whether it would pay again.
 Deriving the channel key from every `schemeId` 3 payment costs a scanner one hash per payment it matched,
-costs a sender one hash per payment,
+costs a sender that implements this option one hash per payment,
 and leaves the announcement byte for byte ERC-8441's.
-A sender that implements only ERC-8441 interoperates unchanged: its payments open channels it never uses.
-On the other hand, a scanner opens a channel per matched payment,
-including payments from senders that never send on the channel (Security Considerations).
+The recipient's scanner opens a channel even when the sender implements only ERC-8441.
+In that case the sender never uses the channel, but the scanner still maintains it (Security Considerations).
 
 ### Why a hybrid, and why ERC-8441's primitives
 
@@ -393,8 +392,8 @@ and the one-slot `schemeId` 5 row, which also covers ERC-BBBB's option.
 This ERC needs no consensus change, no new opcode and no new contract.
 It uses the canonical [ERC-5564](./eip-5564.md) announcer and the canonical ERC-6538 registry.
 It changes nothing in an ERC-8441 announcement, registration, match or spend.
-An ERC-8441 sender or scanner that does not implement this ERC interoperates with one that does:
-its payments open channels it never uses, and its scans ignore the channel key.
+A sender that implements only ERC-8441 makes the payment as usual and never derives the channel key.
+A scanner that implements only ERC-8441 matches the opening in its calldata form as an ordinary payment.
 
 ## Test Cases
 
@@ -412,7 +411,8 @@ and, where a mistake is likely, the wrong output it distinguishes.
 | V5-10 | the recipient's keys, deterministic in the seed, with NIST's `ek` |
 | V5-11, V5-12, V5-12a to V5-12c | the channel key: its domain separator, its input order, and that `ct`, `viewing_pk_ec` and `epk` are each bound |
 | V5-13 | the opening is ERC-8441's announcement, unchanged, and its channel key is not its payment secret |
-| V5-14, V5-15 | the announced address decides an opening, and a view-tag mismatch or implicit rejection opens nothing |
+| V5-14 | the scanner skips an opening with the wrong address even when the view tag matches |
+| V5-15 | in the implicit-rejection case, the scanner skips the opening with the wrong view tag and matches it when only the tag is corrected |
 | V5-16 | a replayed opening opens one channel and reports no second payment, and delivers the channel again to a scanner that missed it |
 
 ML-KEM-1024 values come from NIST's Automated Cryptographic Validation Protocol (ACVP) test data for FIPS 203,

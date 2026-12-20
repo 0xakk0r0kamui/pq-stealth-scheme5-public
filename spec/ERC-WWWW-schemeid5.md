@@ -22,8 +22,8 @@ a sender and a recipient who already share a 32-byte key, the channel key,
 and the recipient's secp256k1 spending public key.
 Each payment on the channel, a memo, announces only ERC-5564's one-byte view tag,
 and costs less gas than a classical announcement.
-From the key and a counter, both parties derive a fresh payment secret for each memo,
-with no public-key operation and nothing on the wire that names the counter.
+From the key and a counter, both parties derive a fresh payment secret for each memo
+using only SHA-256, with nothing on the wire that names the counter.
 
 `schemeId` 5 does not specify how the channel key is established.
 It states what any method of establishing the key has to guarantee (Section 2),
@@ -201,9 +201,10 @@ The sender MAY append ERC-5564's token metadata after the view tag.
 1. A sender MUST use each counter at most once, in increasing order.
    A repeated counter repeats the stealth address,
    which links the two payments on-chain and puts both on one key.
-2. A sender MUST persist the next unused counter before it sends the memo that uses it,
-   so that a crash cannot lead it to reuse a counter.
-   A counter persisted but never sent leaves a gap, which the scanner's window absorbs within item 3's bound (Section 5).
+2. Before broadcasting the memo at counter `i`, the sender MUST persist `i + 1` as the next unused counter.
+   This prevents the sender from reusing `i` after a crash.
+   If the sender crashes after the write and never broadcasts the memo, it leaves a gap at `i`.
+   The scanner's window still covers later memos that satisfy item 3 (Section 5).
 3. A sender MUST NOT send the memo at counter `i` unless `i ≤ f + SCAN_LOOKAHEAD`,
    where `f` is the highest counter whose memo is in a finalized block, 0 if none is,
    and `i < p + SCAN_LOOKAHEAD` for every counter `p` whose memo it sent and that may still be included.
@@ -621,8 +622,8 @@ and one that guesses too low reuses a counter.
 A sender that leaves more than `SCAN_LOOKAHEAD` counters unused, or runs that far ahead of a memo still to be included, is missed in the same way,
 which Section 4, item 3 rules out.
 The recipient cannot detect either in time to warn the sender.
-Hence a sender that may have lost state establishes a new channel,
-and persists the counter before each memo.
+Hence a sender that may have lost state establishes a new channel.
+Before sending memo `i`, it persists `i + 1` as the next unused counter (Section 4, item 2).
 
 ### Lost keys
 

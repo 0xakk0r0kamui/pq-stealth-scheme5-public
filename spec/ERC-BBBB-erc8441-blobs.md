@@ -15,8 +15,9 @@ requires: 4844, 5564, 6538, 8441
 
 This ERC specifies an option a recipient of [ERC-8441](./eip-8441.md) `schemeId` 3 payments can take,
 by setting one bit of a one-byte entry it registers with [ERC-6538](./eip-6538.md).
-With the option, a `schemeId` 3 announcement can carry its 1568-byte ciphertext in an [EIP-4844](./eip-4844.md) blob,
-and announce 67 bytes in its place.
+With this option, the sender places the 1568-byte ciphertext in an [EIP-4844](./eip-4844.md) blob.
+In `ephemeralPubKey`, the sender replaces the ciphertext with a 32-byte versioned hash and a 2-byte index,
+reducing that field to 67 bytes.
 The payment, its address and its view tag are unchanged.
 A blob is pruned after about 18 days,
 so this ERC also specifies what a scanner does with an announcement whose blob it cannot obtain:
@@ -308,7 +309,10 @@ It would also let an adversary that solves discrete logarithms compute every rec
 and cut each payment's candidate recipients to about 1 in 256 from the log alone,
 where ERC-8441's tag, a function of `ss_3`, tells such an adversary nothing.
 It would also make the blob form a different payment from its calldata form.
-So a scanner reads every blob-form ciphertext, which is the bandwidth the calldata form already costs it.
+
+In both forms, the scanner needs the full ciphertext to check the view tag.
+For the blob form, the bandwidth per announcement depends on how the scanner retrieves the data
+and how many ciphertexts it reads from each blob.
 
 ### Why field elements, byte 0 zero, and a two-byte index
 
