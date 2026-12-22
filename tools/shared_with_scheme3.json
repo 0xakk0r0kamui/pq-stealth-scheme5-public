@@ -19,7 +19,7 @@
     "harness/registration/deployed_bytecode.hex": "a526c246e22a5baf46b907ed1642bb5e790c8a38956a33469d107071248f55de"
   },
   "ahead_of_scheme3": {
-    "why": "ERC-8441 moves to ML-KEM-1024 as well, and this tree made the move first. The hashes recorded above for these files are this tree's, not the schemeId 3 commit's. The schemeId 3 tree takes them unchanged; then `check_shared.py --update` records its commit and empties this list.",
+    "why": "These files changed here for ML-KEM-1024, and the hashes recorded above for them are this tree's, not the schemeId 3 commit's. The schemeId 3 tree moved to ML-KEM-1024 separately, with its own KEM files and tests, so `check_shared.py --against` reports the differences until the two trees are brought together; `check_shared.py --update` then records its commit and empties this list.",
     "files": [
       "crates/core/src/lib.rs",
       "crates/kem/src/acvp.rs",

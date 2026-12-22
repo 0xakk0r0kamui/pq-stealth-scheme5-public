@@ -240,6 +240,10 @@ The sender MAY append ERC-5564's token metadata after the view tag.
    Otherwise a scanner can miss memo `i` if the memos above `f` never land,
    or miss memo `p` if `i` lands first.
    A sender at this bound waits for its memos to be finalized, or establishes a new channel.
+   A memo carries neither its channel nor its counter, and the sender's chain key derives no memo below its next counter,
+   so the sender keeps each memo's counter and `stealthAddress` until the memo is in a finalized block,
+   and finds `f` and every `p` from those and the log.
+   A memo the sender cannot show will never be included counts as one that may still be.
 4. If `H(ss_i)` fails (Section 1), the sender skips counter `i` and uses `i + 1`.
 5. A counter MUST be less than 2^128 - 1, so that the next counter still fits in 16 bytes.
 6. A sender MUST NOT keep `k_pairwise`, or a chain key below its next unused counter,
@@ -247,8 +251,8 @@ The sender MAY append ERC-5564's token metadata after the view tag.
    A key kept below it gives every memo the sender has sent above that key (Security Considerations).
 
 A sender MAY keep more than one channel to the same recipient.
-A sender that loses a channel's state, or may have, MUST NOT guess its counter,
-and SHOULD establish a new channel.
+A sender that loses a channel's state, or the memos it keeps for item 3, or may have,
+MUST NOT guess its counter, and SHOULD establish a new channel.
 A sender SHOULD also establish a new channel after a long period without memos,
 since a scanner MAY stop scanning an idle channel (Section 6).
 
@@ -314,15 +318,17 @@ channel_id = SHA256("pq-stealth/pairwise-id/v1" || k_pairwise)                 3
 keeps both, and erases `k_pairwise`.
 The identifier gives no chain key and no payment secret,
 and lets the scanner recognise the key if it is given again.
-A scanner MUST NOT add a channel it already holds:
+A scanner MUST NOT add a channel it already holds, live or retired:
 a key whose `channel_id` it holds, given again, changes nothing,
 and MUST NOT reset the channel's `h`, matched counters or chain key.
 
 **Late keys.** A scanner can obtain a key after memos on it were published,
-for example from an ERC-KKKK opening whose ciphertext was delivered again (ERC-KKKK Section 6), or from a backup.
+for example from an ERC-KKKK opening whose ciphertext was delivered again (ERC-KKKK Section 6), from a backup, or by handover.
 A scanner that adds a channel MUST then scan the memos published since the earliest point a memo on it could have been,
 which the key source states (for ERC-KKKK, the opening's block),
 in the order they were published, with the window of Section 5.
+It MUST do so before it matches any later memo on the channel:
+the chain only moves forward, so a window that has moved past a missed memo cannot go back for it.
 
 **Roles.** The channel key is symmetric,
 so a sender's own memos match the sender's own derivation.
@@ -338,16 +344,23 @@ at or above its window's lowest counter, by giving it `(channel_id, j, c_j, spen
 The receiving scanner adds the channel with `h = j - 1`, every counter below `j` matched, and `c_j`,
 and from then on keeps it as any other channel.
 It finds the channel's memos at `j` and above, and none below.
+The tuple carries no window above `j`,
+so the handing scanner also gives a block at or before the first memo at `j` or above, e.g., the opening's block,
+and the receiving scanner adds the channel as a late key from that block.
 A scanner moving to a new device hands its channels over from their lowest counters,
 and a recipient delegating one channel hands it over from the counter where the delegation starts.
 A channel handed over cannot be taken back:
 `c_j` gives every later memo on the channel (Security Considerations).
 
-**Idle channels.** A scanner MAY stop deriving the window of a channel that has had no memo for a period of its choosing.
-A scanner that does so MUST NOT present the channel to its user as live,
-and SHOULD keep enough to resume it: `channel_id`, `spending_pk`, the window and its chain key.
-Resuming then only needs a rescan of that channel's memos since it was retired.
-This ERC does not specify the period.
+**Idle channels.** A scanner MAY retire a channel that has had no memo for a period of its choosing,
+and stop deriving its window.
+It MUST keep the channel's `channel_id`, so that the key given again, e.g., by a replayed opening, does not add the channel anew,
+and MUST NOT present the channel to its user as live.
+It SHOULD keep enough to resume the channel: `spending_pk`, the window and its chain key.
+Resuming then needs a scan of the channel's memos since it was retired, as for a late key.
+A sender may still send on a retired channel,
+so a scanner SHOULD resume each from time to time.
+This ERC does not specify either period.
 
 **Recovery.** A scanner's state is derivable from its channel keys and the announcement log.
 A recipient who has lost it SHOULD recover its channel keys from their key sources (Section 2, item 5),
@@ -671,6 +684,8 @@ can link the channel's memos from that counter on and derive their payment secre
 and learns nothing about the memos below it.
 An implementation that keeps `k_pairwise` or an earlier chain key loses this for every memo above that key,
 which Sections 4 and 5 forbid.
+A sender's record of its memos not yet finalized (Section 4, item 3) links those memos to the channel
+until the sender drops them.
 
 This holds against the loss of channel state alone.
 Whoever can recompute `k_pairwise` from its key source walks the chain from `c_0`

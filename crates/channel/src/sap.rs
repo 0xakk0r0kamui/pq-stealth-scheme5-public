@@ -248,7 +248,10 @@ impl SenderChannel {
     ///
     /// `included` is the highest counter on the channel whose memo is in a finalized block, 0
     /// if none, and `unconfirmed` the lowest counter whose memo was sent and may still be
-    /// included, if any. Both come from the chain, not from this record. The memo at counter
+    /// included, if any. A memo carries neither its channel nor its counter, and this record
+    /// derives no memo below its counter, so the sender keeps each memo's counter and address
+    /// until the memo is finalized, and finds both values from those and the log (§4, item 2).
+    /// The memo at counter
     /// `i` is derived only if `i ≤ included + L` and `i < unconfirmed + L`, with `L` =
     /// [`SCAN_LOOKAHEAD`], as §4, item 3 requires. Otherwise the result is [`None`], and the
     /// counter stays unused: the sender waits for a memo to be finalized, or opens a new
@@ -499,7 +502,8 @@ impl ScannerChannel {
     }
 
     /// Hand the channel over from counter `from` (§6). The other scanner finds the memos at
-    /// `from` and above, and can derive nothing below it.
+    /// `from` and above, and can derive nothing below it. Give it, with the handover, a block at
+    /// or before the first memo at `from` or above, e.g. the opening's: it scans from there.
     ///
     /// # Errors
     ///
@@ -555,12 +559,15 @@ impl ScannerChannel {
     }
 }
 
-/// A scanner's open channels, keyed by channel identifier. §5, §6.
+/// A scanner's channels, live and retired, keyed by channel identifier. §5, §6.
 ///
-/// Never holds a channel twice, and matches memos against every channel it holds.
+/// Never holds a channel twice, live or retired, and matches memos against every live channel.
 #[derive(Clone)]
 pub struct ScannerChannels {
     channels: BTreeMap<Bytes32, ScannerChannel>,
+    /// Retired channels (§6), with no window derived. Held so that the same key given again,
+    /// e.g. by a replayed opening, does not add the channel anew.
+    retired: BTreeMap<Bytes32, ScannerChannel>,
     lookahead: usize,
 }
 
@@ -568,6 +575,7 @@ impl Default for ScannerChannels {
     fn default() -> Self {
         Self {
             channels: BTreeMap::new(),
+            retired: BTreeMap::new(),
             lookahead: SCAN_LOOKAHEAD,
         }
     }
@@ -587,20 +595,21 @@ impl ScannerChannels {
         }
         Ok(Self {
             channels: BTreeMap::new(),
+            retired: BTreeMap::new(),
             lookahead,
         })
     }
 
     /// Open a channel just established (§2, §6): `h = 0`, nothing matched, and the chain key of
     /// counter 1 kept in place of `k_pairwise`. `false`, and nothing changed, if the channel is
-    /// already held: establishing the same key again does not reset the channel.
+    /// already held, live or retired: establishing the same key again does not reset the channel.
     ///
     /// Call it only for a key the recipient has established with the sender, never for one it
     /// has merely been shown. [`crate::scheme3::admit`] opens a channel from an ERC-8441
     /// payment, only once the payment's address has matched.
     pub fn open(&mut self, k_pairwise: &Bytes32, spending: CompressedPoint) -> bool {
         let id = channel_id(k_pairwise);
-        if self.channels.contains_key(&id) {
+        if self.holds_id(&id) {
             return false;
         }
         let Ok(window) = Window::opened(self.lookahead) else {
@@ -616,9 +625,12 @@ impl ScannerChannels {
 
     /// Take over a channel handed over by another scanner (§6): its window starts at `from`,
     /// with every counter below counted as matched. `false`, and nothing changed, if the channel
-    /// is already held or `from` is 0 or 2¹²⁸ − 1.
+    /// is already held, live or retired, or `from` is 0 or 2¹²⁸ − 1.
+    ///
+    /// The channel is then a late key (§6): scan the memos published since the block given with
+    /// the handover, in order, before any later memo.
     pub fn take_over(&mut self, handover: Handover) -> bool {
-        if self.channels.contains_key(&handover.channel_id) {
+        if self.holds_id(&handover.channel_id) {
             return false;
         }
         let Ok(window) = Window::handed_over(handover.from, self.lookahead) else {
@@ -636,19 +648,23 @@ impl ScannerChannels {
         true
     }
 
-    /// Whether the channel of a key is held.
+    /// Whether the channel of a key is held, live or retired.
     #[must_use]
     pub fn holds(&self, k_pairwise: &Bytes32) -> bool {
-        self.channels.contains_key(&channel_id(k_pairwise))
+        self.holds_id(&channel_id(k_pairwise))
     }
 
-    /// The channel with this identifier, if held.
+    fn holds_id(&self, id: &Bytes32) -> bool {
+        self.channels.contains_key(id) || self.retired.contains_key(id)
+    }
+
+    /// The live channel with this identifier, if held.
     #[must_use]
     pub fn get(&self, id: &Bytes32) -> Option<&ScannerChannel> {
         self.channels.get(id)
     }
 
-    /// Match a memo against every open channel. The derived address must equal the
+    /// Match a memo against every live channel. The derived address must equal the
     /// announced one, so at most one channel and counter can match (a second would be a
     /// 160-bit collision).
     pub fn match_memo(&mut self, memo: &Memo) -> Option<Match> {
@@ -657,34 +673,71 @@ impl ScannerChannels {
         Some(m)
     }
 
-    /// Hold a persisted channel. `false`, and nothing changed, if it is already held.
+    /// Hold a persisted live channel. `false`, and nothing changed, if it is already held, live
+    /// or retired.
     pub fn restore(&mut self, channel: ScannerChannel) -> bool {
         let id = *channel.id();
-        if self.channels.contains_key(&id) {
+        if self.holds_id(&id) {
             return false;
         }
         self.channels.insert(id, channel);
         true
     }
 
-    /// Stop deriving for a channel and return it, so it can be persisted and resumed (§6). A
-    /// retired channel MUST NOT be presented to the user as live.
-    pub fn retire(&mut self, id: &Bytes32) -> Option<ScannerChannel> {
-        self.channels.remove(id)
+    /// Hold a persisted retired channel, as [`Self::retire`] left it. Restore retired channels
+    /// with the live ones, before scanning, so that a replayed opening does not add them anew.
+    /// `false`, and nothing changed, if it is already held, live or retired.
+    pub fn restore_retired(&mut self, mut channel: ScannerChannel) -> bool {
+        let id = *channel.id();
+        if self.holds_id(&id) {
+            return false;
+        }
+        channel.tags.clear();
+        self.retired.insert(id, channel);
+        true
     }
 
-    /// Every open channel, for persistence.
+    /// Stop deriving a live channel's window (§6). The channel stays held, so the same key given
+    /// again does not add it anew. `false` if no live channel has this identifier. A retired
+    /// channel MUST NOT be presented to the user as live.
+    pub fn retire(&mut self, id: &Bytes32) -> bool {
+        let Some(mut channel) = self.channels.remove(id) else {
+            return false;
+        };
+        channel.tags.clear();
+        self.retired.insert(*id, channel);
+        true
+    }
+
+    /// Derive a retired channel's window again. Then scan the channel's memos published since it
+    /// was retired, in order, before any later memo (§6). `false` if no retired channel has this
+    /// identifier.
+    pub fn resume(&mut self, id: &Bytes32) -> bool {
+        let Some(mut channel) = self.retired.remove(id) else {
+            return false;
+        };
+        channel.reindex();
+        self.channels.insert(*id, channel);
+        true
+    }
+
+    /// Every live channel, for persistence.
     pub fn iter(&self) -> impl Iterator<Item = &ScannerChannel> {
         self.channels.values()
     }
 
-    /// How many channels are open.
+    /// Every retired channel, for persistence.
+    pub fn retired(&self) -> impl Iterator<Item = &ScannerChannel> {
+        self.retired.values()
+    }
+
+    /// How many channels are live.
     #[must_use]
     pub fn len(&self) -> usize {
         self.channels.len()
     }
 
-    /// Whether no channel is open.
+    /// Whether no channel is live. Retired channels may still be held.
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.channels.is_empty()
@@ -728,7 +781,8 @@ impl core::fmt::Debug for ScannerChannels {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         // The map's keys name channels, so only the count prints.
         f.debug_struct("ScannerChannels")
-            .field("open", &self.channels.len())
+            .field("live", &self.channels.len())
+            .field("retired", &self.retired.len())
             .field("lookahead", &self.lookahead)
             .finish()
     }

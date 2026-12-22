@@ -115,6 +115,6 @@ ERC-BBBB Sections 3 to 7: the layout of a ciphertext in a blob, the 67-byte blob
 | sender randomness and counter non-reuse | properties of a sequence of calls |
 | the master-recovery hazard | an assertion about what an implementation must not disclose |
 | recovery with a wider window | a choice of the recovering scanner; the reference tests it as a unit |
-| a sender ignoring options set after forgery became possible (ERC-KKKK and ERC-BBBB Section 2, item 7) | it depends on when the sender considers forgery possible, which is a policy and not an input |
+| a sender using an option only if every value of the entry since forgery became possible sets it (ERC-KKKK and ERC-BBBB Section 2, item 7) | it depends on when the sender considers forgery possible, which is a policy and not an input |
 | a blob's KZG commitment and versioned hash (ERC-BBBB Section 4) | the commitment needs EIP-4844's trusted setup, which neither the generator nor the reference carries; a consensus client checks a blob against its versioned hash, and the rows use a placeholder hash |
 | a wrong ciphertext delivered for a held announcement (ERC-BBBB Section 7) | V5-14's KEM key is NIST's expanded `dk`, with one ciphertext and its `ss_pq`, so another ciphertext's implicit-rejection value under it is not NIST's; the reference tests the case with keys it generates, unit-tested |

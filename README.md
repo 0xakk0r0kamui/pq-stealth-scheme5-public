@@ -35,15 +35,15 @@ ERC-WWWW Section 2 lists what a key source has to guarantee: both parties hold t
 
 Under the channel option the opening is an ERC-8441 payment, byte for byte, and nothing onchain marks it as an opening. Both sides derive the channel key from the payment's own hybrid exchange under a separate domain separator, which costs a scanner one hash per matched payment and a sender one hash per payment.
 
-A sender sends its first memo only once the opening is in a finalized block, and keeps every memo within 20 counters of its last finalized memo and of any memo still pending, so the scanner's window always finds it. When a recipient registers new keys, e.g. after a key leaked or to end a delegation, each sender stops using its channel and its next payment opens a new one under the new keys.
+A sender sends its first memo only once the opening is in a finalized block, and keeps every memo within 20 counters of its last finalized memo and of any memo still pending, so the scanner's window always finds it. When a recipient registers its keys again, e.g. after a key leaked or to end a delegation, each sender stops using its channel and its next payment opens a new one. This holds even if the keys are the same, so changing keys and changing them back doesn't revive a channel the recipient may have stopped scanning.
 
-Both sides walk a hash chain from the channel key, one step per memo, and keep only the chain key of the lowest counter they still need. So a stolen device, a backup or a delegated scanner holding a channel's state finds the memos from its counter on and none before. A recipient can hand one channel to a scanning service from a chosen counter as `(channel_id, j, c_j, spending_pk)`, without the tracking key, and the service sees that channel from `j` on and nothing else. The tracking key still gives every channel key from its opening, so a device that holds it gets no forward secrecy from the chain, and recovery from the tracking key still finds every memo.
+Both sides walk a hash chain from the channel key, one step per memo, and keep only the chain key of the lowest counter they still need. So a stolen device, a backup or a delegated scanner holding a channel's state finds the memos from its counter on and none before. A recipient can hand one channel to a scanning service from a chosen counter as `(channel_id, j, c_j, spending_pk)`, without the tracking key, and the service sees that channel from `j` on and nothing else. The handover carries no window, so it comes with a block to scan from, e.g. the opening's. The tracking key still gives every channel key from its opening, so a device that holds it gets no forward secrecy from the chain, and recovery from the tracking key still finds every memo.
 
 ## Blobs
 
 Under ERC-BBBB the blob form is the same ERC-8441 payment, under the same keys and domain separators, and it opens the same channel if the recipient also takes ERC-KKKK's option. Only the announcement's `ephemeralPubKey` changes, to name the ciphertext in a blob of the same block.
 
-A blob is pruned after about 18 days. A scanner that cannot obtain a blob holds the announcement and reports nothing for it, until anyone delivers the ciphertext and it authenticates against the announced address. The cheapest recovery is the sender sending `epk ‖ ct` again out of band. Announcing the calldata form of the same payment again also works, but links the two announcements onchain. Either way the scanner scans the channel's memos from the block of the blob form, not of the later delivery.
+A blob is pruned after about 18 days. A scanner that cannot obtain a blob holds the announcement and reports nothing for it, until anyone delivers the ciphertext and it authenticates against the announced address. The cheapest recovery is the sender sending `epk ‖ ct` again out of band. Announcing the calldata form of the same payment again also works, but links the two announcements onchain. Either way, and also when the scanner later reads another blob-form copy of the payment, it scans the channel's memos from the block of the first copy, not of the later one.
 
 ## Status
 
@@ -69,7 +69,7 @@ All three are drafts: none has an ERC number or a `discussions-to` thread yet, a
 | `tools/` | fixture generation, size derivation, and offline checks of the receipts and documents |
 | `contracts/` | a readable source for the ERC-5564 announcer; the harness pins the deployed runtime bytes |
 
-`crates/core`, `crates/ec`, `crates/kem`, `tools/vecprim.py`, the ACVP file, the pinned contract bytecode and three harness modules are shared with the schemeId 3 repository, so their comments cite ERC-8441's sections. `tools/shared_with_scheme3.json` lists them with a sha256 each, and `tools/check_shared.py` checks them. `pqsa-channel` does not implement `StealthScheme`, which is stateless, since a channel keeps state. `scheme3` implements only the parts of ERC-8441 an opening needs, and `blob` serves a recipient that takes both options.
+`crates/core`, `crates/ec`, `crates/kem`, `tools/vecprim.py`, the ACVP file, the pinned contract bytecode and three harness modules are shared with the schemeId 3 repository, so their comments cite ERC-8441's sections. `tools/shared_with_scheme3.json` lists them with a sha256 each, and `tools/check_shared.py` checks them against it. `pqsa-channel` does not implement `StealthScheme`, which is stateless, since a channel keeps state. `scheme3` implements only the parts of ERC-8441 an opening needs, and `blob` serves a recipient that takes both options.
 
 ## Tests
 
@@ -79,7 +79,7 @@ python3 tools/run_selftests.py
 python3 tools/gen_vectors.py --check
 ```
 
-- `cargo test` runs the unit tests and `crates/channel/src/spec_vectors.rs`, which runs all 30 vector rows through the implementation
+- `cargo test` runs the unit tests and `crates/channel/src/spec_vectors.rs`, which runs all 31 vector rows through the implementation
 - `run_selftests.py` runs the `tools/test-*.py` scripts, `check_measured.py` and `check_shared.py`
 - `gen_vectors.py --check` regenerates `vectors/` and compares it with what is committed
 - `python3 tools/check_shared.py --against ../pq-stealth-scheme3-public` compares the shared files with a schemeId 3 checkout
@@ -96,10 +96,10 @@ python3 harness/bench.py all --check
 
 - an opening is an ERC-8441 payment, byte for byte, announced under schemeId 3. An ERC-8441 sender that knows nothing of schemeId 5 opens channels it never uses, and an ERC-8441 scanner finds the opening's payment as usual. V5-13 pins the opening against ERC-8441's payment secret, view tag and address
 - the recipient's keys are its ERC-8441 keys, registered under schemeId 3. The schemeId 5 slot holds only the options, and a sender sends memos only if the channel bit is set, and uses the blob form only if the blob bit is (Section 2 of ERC-KKKK and ERC-BBBB, V5-09)
-- once secp256k1 signatures can be forged, a sender ignores options set by a later change to the entry, so a forged entry can only turn options off (Section 2, item 7 of either)
+- once secp256k1 signatures can be forged, a sender uses an option only if every value of the entry since then sets it, as the registry's events show, so a forged entry can only turn options off (Section 2, item 7 of either)
 - `ss_3`, ERC-8441's payment secret, and `k_pairwise` are the same combiner over the same six inputs under different domain separators (`pq-stealth/hybrid-payment/v1` and `pq-stealth/pairwise/v1`), so neither gives the other, and disclosing one payment's `ss_3` does not disclose its channel
 - `section-1.json` has the same values as ERC-8441's vectors
-- `crates/core`, `crates/ec` and `crates/kem` are meant to be byte-identical to the schemeId 3 repository's, so a wallet that uses both schemes can build one copy of them, e.g. with a Cargo `[patch]` section pointing both at the same source. `check_shared.py --against` shows any difference
+- `crates/core`, `crates/ec` and `crates/kem` are meant to be byte-identical to the schemeId 3 repository's, so a wallet that uses both schemes can build one copy of them, e.g. with a Cargo `[patch]` section pointing both at the same source. Right now the KEM crate, `crates/core/src/lib.rs` and `tools/vecprim.py` differ from the schemeId 3 repository's, which has its own ML-KEM-1024 code and KEM test files. Until they match, a wallet builds each repository's copy. `check_shared.py --against` lists the differences
 
 ## Implementation notes
 
@@ -109,7 +109,9 @@ Secrets:
 
 Chain: a channel holds its id and one `pairwise::Chain`, which only moves forward and overwrites each key it leaves, and never `k_pairwise`. A sender's record is 114 B, `0x01 ‖ channel_id ‖ c_next ‖ spending_pk ‖ next`, and a scanner's holds the chain key of its window's lowest counter. A unit test checks that neither record holds `k_pairwise` or any chain key or payment secret below its counter. `ScannerChannel::hand_over(j)` and `ScannerChannels::take_over` move a channel to another scanner from counter `j`.
 
-Counters: `SenderChannel::pay` takes the highest counter whose memo is finalized and the lowest one still pending, both read onchain, and returns `None` rather than a memo the scanner's window could miss. `SenderChannel` is not `Clone`, since two copies of one counter would use each counter twice.
+Counters: `SenderChannel::pay` takes the highest counter whose memo is finalized and the lowest one still pending, and returns `None` rather than a memo the scanner's window could miss. A memo carries neither its channel nor its counter, and the sender's chain key no longer derives earlier memos, so the wallet keeps each memo's counter and address until the memo is finalized, and reads both values from those and the log. `SenderChannel` is not `Clone`, since two copies of one counter would use each counter twice.
+
+Idle channels: `ScannerChannels::retire` stops deriving a channel's window but keeps the channel, so a replayed opening doesn't open it again. `resume` derives the window again, after which the wallet scans the memos published since the channel was retired. `retired()` lists retired channels for persistence, and `restore_retired` loads them back, before any scan.
 
 Roles: `SenderChannel` and `ScannerChannel` are separate types with no conversion between them, and each persisted record starts with a role byte that the other type refuses. Hence a wallet that both sends and receives cannot report its own memos as incoming payments.
 
@@ -118,7 +120,7 @@ Randomness and key seeds:
 - the seeded `scheme3::open` takes that randomness as input, so that the vectors and the gas harness are reproducible, and is not a sender for real payments. The harness feeds it seeds from SHAKE256 over a fixed secret and a counter
 - `keygen_seed` in `crates/core` derives a keygen seed from a 32-byte master key with HKDF-SHA256. It is one way to meet ERC-8441's key-generation rules, not part of these standards. The harness uses it under this repository's own label, so its keys are not the schemeId 3 fixture's
 
-Retention: a sender that keeps a channel should also keep the opening's `epk ‖ ct` (1,601 B), so it can deliver the opening again to a recipient who missed it (ERC-KKKK Section 5, ERC-BBBB Section 7). For a payment in the blob form this is the cheapest recovery once the blob is pruned, and the recipient should keep each matched payment's `ct` or `ss_3`, since its seed cannot recover them after that (ERC-BBBB Sections 6 and 7).
+Retention: a sender that keeps a channel should also keep the opening's `epk ‖ ct` (1,601 B), so it can deliver the opening again to a recipient who missed it (ERC-KKKK Section 5, ERC-BBBB Section 7). For a payment in the blob form this is the cheapest recovery once the blob is pruned, and the recipient should keep each matched payment's `ct`, since its seed cannot recover it after that (ERC-BBBB Sections 6 and 7). `ss_3` gives the payment but not its channel key, so it is enough only for a payment that opened no channel.
 
 ## License
 

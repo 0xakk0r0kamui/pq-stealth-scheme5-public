@@ -718,15 +718,66 @@ fn a_handed_over_channel_finds_memos_from_its_counter_only() {
 fn a_retired_channel_resumes_without_rescanning_openings() {
     let (_, _, _, mut ch, mut book) = opened();
     let id = *book.iter().next().unwrap().id();
-    let retired = book.retire(&id).unwrap();
-    let saved = retired.to_bytes();
+    assert!(book.retire(&id));
+    assert!(!book.retire(&id), "retired once");
     let memo = pay(&mut ch);
     assert!(
         book.match_memo(&memo).is_none(),
         "a retired channel is not derived"
     );
-    book.restore(ScannerChannel::from_bytes(&saved).unwrap());
+    assert!(book.resume(&id));
+    assert!(!book.resume(&id), "resumed once");
     assert_eq!(book.match_memo(&memo).unwrap().counter, 1);
+}
+
+#[test]
+fn a_replayed_opening_does_not_reopen_a_retired_channel() {
+    let (_, scanner, opening, mut ch, mut book) = opened();
+    let id = *ch.id();
+    let first = pay(&mut ch);
+    assert_eq!(book.match_memo(&first).unwrap().counter, 1);
+    assert!(book.retire(&id));
+    let saved = book.retired().next().unwrap().to_bytes();
+    // Anyone can announce the opening again. The channel is held, so nothing is reported or reset.
+    assert!(scheme3::admit(&mut book, &scanner, &opening).is_none());
+    assert!(book.is_empty() && book.get(&id).is_none());
+    assert!(!book.restore(ScannerChannel::from_bytes(&saved).unwrap()));
+    let second = pay(&mut ch);
+
+    // After a restart the retired channel is restored with the live ones, before any scan.
+    let mut book = ScannerChannels::default();
+    assert!(book.restore_retired(ScannerChannel::from_bytes(&saved).unwrap()));
+    assert!(scheme3::admit(&mut book, &scanner, &opening).is_none());
+    assert!(book.match_memo(&second).is_none());
+    assert!(book.resume(&id));
+    assert!(book.match_memo(&first).is_none(), "reported once");
+    assert_eq!(book.match_memo(&second).unwrap().counter, 2);
+}
+
+#[test]
+fn a_handover_finds_later_memos_once_it_scans_from_the_given_block() {
+    let (_, _, _, mut ch, mut book) = opened();
+    let l = SCAN_LOOKAHEAD as u128;
+    // Counter 1 is taken but never sent; 2..=L are sent and finalized.
+    let _never_sent = ch.pay(0, None).unwrap().unwrap();
+    let mut sent = Vec::new();
+    for i in 2..=l {
+        let memo = ch.pay(i - 1, None).unwrap().unwrap();
+        assert_eq!(book.match_memo(&memo).unwrap().counter, i);
+        sent.push(memo);
+    }
+    let held = book.get(ch.id()).unwrap();
+    assert_eq!(held.lowest_counter(), 1);
+    let mut delegate = ScannerChannels::default();
+    assert!(delegate.take_over(held.hand_over(1).unwrap()));
+    // The handover carries no window above counter 1, so the next memo is out of reach ...
+    let next = ch.pay(l, None).unwrap().unwrap();
+    assert!(delegate.clone().match_memo(&next).is_none());
+    // ... until the delegate scans the memos published since the block given with the handover.
+    for memo in &sent {
+        assert!(delegate.match_memo(memo).is_some());
+    }
+    assert_eq!(delegate.match_memo(&next).unwrap().counter, l + 1);
 }
 
 #[test]
@@ -951,7 +1002,7 @@ fn the_blob_form_is_the_same_payment_and_channel() {
     let by_calldata = scheme3::admit(&mut calldata_book, &scanner, &opening).unwrap();
     let mut book = ScannerChannels::default();
     let mut unresolved = UnresolvedOpenings::default();
-    let by_blob = blob::admit(
+    let (block, by_blob) = blob::admit(
         &mut book,
         &mut unresolved,
         &scanner,
@@ -960,13 +1011,14 @@ fn the_blob_form_is_the_same_payment_and_channel() {
         BlobLookup::Read(&data),
     )
     .unwrap();
+    assert_eq!(block, 100);
     assert_eq!(by_blob.stealth_address, by_calldata.stealth_address);
     assert_eq!(*by_blob.shared_secret, *by_calldata.shared_secret);
     assert_eq!(*opening_key(&by_blob), *opening_key(&by_calldata));
     assert_eq!(by_blob.counter, 0);
     assert!(unresolved.is_empty());
     // A replay of the blob form, or the calldata form after it, reports nothing again.
-    for again in [
+    assert!(
         blob::admit(
             &mut book,
             &mut unresolved,
@@ -974,11 +1026,10 @@ fn the_blob_form_is_the_same_payment_and_channel() {
             101,
             &announcement,
             BlobLookup::Read(&data),
-        ),
-        scheme3::admit(&mut book, &scanner, &opening),
-    ] {
-        assert!(again.is_none());
-    }
+        )
+        .is_none()
+    );
+    assert!(scheme3::admit(&mut book, &scanner, &opening).is_none());
     assert_eq!(book.len(), 1);
 }
 
@@ -1111,6 +1162,54 @@ fn a_calldata_re_announcement_rescans_from_the_held_announcements_block() {
     let (_, epk_ct, _) = opening.to_bytes();
     assert!(blob::admit_delivered(&mut book, &mut unresolved, &scanner, &epk_ct).is_none());
     assert_eq!(book.len(), 1);
+}
+
+#[test]
+fn a_readable_copy_rescans_from_the_held_copys_block() {
+    let (scanner, opening, announcement, data) = blob_fixture(7);
+    let (_, _, _, _, mut sender) = fixture();
+    // The payment is announced in block 100 naming a blob that cannot be obtained ...
+    let pruned = blob::Announcement::of(&opening, test_versioned_hash(0xc3), 9).unwrap();
+    let mut book = ScannerChannels::default();
+    let mut unresolved = UnresolvedOpenings::default();
+    assert!(
+        blob::admit(
+            &mut book,
+            &mut unresolved,
+            &scanner,
+            100,
+            &pruned,
+            BlobLookup::Unavailable
+        )
+        .is_none()
+    );
+    let memo = pay(&mut sender);
+    assert!(book.match_memo(&memo).is_none());
+    // ... and again in block 150 naming a blob that can be read. The held copy is resolved,
+    // and the channel's memos are scanned from block 100.
+    let (block, m) = blob::admit(
+        &mut book,
+        &mut unresolved,
+        &scanner,
+        150,
+        &announcement,
+        BlobLookup::Read(&data),
+    )
+    .unwrap();
+    assert_eq!((block, m.counter), (100, 0));
+    assert!(unresolved.is_empty());
+    assert_eq!(book.match_memo(&memo).unwrap().counter, 1);
+}
+
+#[test]
+fn an_announcement_seen_again_is_held_from_the_earlier_block() {
+    let (_, _, announcement, _) = blob_fixture(7);
+    let mut unresolved = UnresolvedOpenings::default();
+    assert!(unresolved.hold(150, announcement.clone()));
+    assert!(!unresolved.hold(100, announcement.clone()));
+    assert!(!unresolved.hold(120, announcement));
+    assert_eq!(unresolved.len(), 1);
+    assert_eq!(unresolved.iter().next().unwrap().block, 100);
 }
 
 #[test]
