@@ -2,10 +2,11 @@
 //! and 6 (`spec/ERC-WWWW-schemeid5.md`). A bare section number in this module is that
 //! document's.
 //!
-//! Both parties hold a 32-byte channel key `k`. This module derives the secret at a counter
-//! from `k` ([`counter_secret`]), counts a sender's counters ([`Counter`]), and keeps a scanner's
-//! window ([`Window`]). It knows nothing about addresses, view tags or ERC-5564: [`crate::sap`]
-//! composes these pieces and supplies the test that decides a match.
+//! Both parties start from a 32-byte channel key `k`. This module walks the channel's hash chain
+//! from `k` ([`Chain`]), names a channel without its key ([`channel_id`]), counts a sender's
+//! counters ([`Counter`]), and keeps a scanner's window ([`Window`]). It knows nothing about
+//! addresses, view tags or ERC-5564: [`crate::sap`] composes these pieces and supplies the test
+//! that decides a match.
 
 use std::collections::BTreeSet;
 
@@ -39,8 +40,15 @@ pub const ROLE_SCANNER: u8 = 0x02;
 /// Bytes of [`Window::to_bytes`] before its bitmap: `high(16) ‖ lookahead(4)`.
 pub const WINDOW_HEADER_BYTES: usize = COUNTER_BYTES + 4;
 
-/// `SHA256(label ‖ k ‖ u128be(counter))`: the secret under `label` at `counter`. §3 is this
-/// function under [`crate::sap::DS_PAYMENT`].
+/// The chain step's domain separator (§3): `c_i = SHA256(DS_chain ‖ c_(i−1) ‖ u128be(i))`.
+pub const DS_CHAIN: &[u8] = b"pq-stealth/pairwise-chain/v1";
+
+/// The domain separator of a channel's identifier (§6).
+pub const DS_CHANNEL_ID: &[u8] = b"pq-stealth/pairwise-id/v1";
+
+/// `SHA256(label ‖ k ‖ u128be(counter))`: the secret under `label` at `counter`. §3's chain step
+/// is this function under [`DS_CHAIN`], and its payment secret this function of the chain key
+/// under [`crate::sap::DS_PAYMENT`].
 ///
 /// `k` and the counter have fixed lengths, so distinct labels give distinct hash inputs
 /// without a length prefix.
@@ -54,6 +62,118 @@ pub fn counter_secret(label: &[u8], k: &Bytes32, counter: u128) -> Zeroizing<Byt
     let mut out = Zeroizing::new([0u8; 32]);
     out.copy_from_slice(&digest);
     out
+}
+
+/// `SHA256("pq-stealth/pairwise-id/v1" ‖ k)`: a name for the channel of key `k` that gives none
+/// of its secrets. A scanner keeps it to recognise the key if it is given again after the key
+/// itself is erased (§6).
+#[must_use]
+pub fn channel_id(k: &Bytes32) -> Bytes32 {
+    let mut h = Sha256::new();
+    h.update(DS_CHANNEL_ID);
+    h.update(k);
+    h.finalize().into()
+}
+
+// ------------------------------------------------------------------------------------------
+// The hash chain, §3
+// ------------------------------------------------------------------------------------------
+
+/// A channel's hash chain, held at one counter `i`: the chain key `c_i`. §3.
+///
+/// `c_0` is the channel key and `c_i = SHA256(DS_chain ‖ c_(i−1) ‖ u128be(i))`. The chain only
+/// moves forward, and each move overwrites the key it leaves, so a holder keeps no key, and can
+/// derive no secret, below its counter.
+#[derive(Clone)]
+pub struct Chain {
+    counter: u128,
+    key: Zeroizing<Bytes32>,
+}
+
+impl Chain {
+    /// The chain of channel key `k`, moved to `counter`. Nothing below `counter` is kept,
+    /// `k` included; the caller erases its own copy of `k`.
+    #[must_use]
+    pub fn from_key(k: &Bytes32, counter: u128) -> Self {
+        let mut chain = Self::resume(0, Zeroizing::new(*k));
+        chain.advance(counter);
+        chain
+    }
+
+    /// A chain key kept or handed over, at `counter`.
+    #[must_use]
+    pub fn resume(counter: u128, key: Zeroizing<Bytes32>) -> Self {
+        Self { counter, key }
+    }
+
+    /// The counter the chain is held at.
+    #[must_use]
+    pub fn counter(&self) -> u128 {
+        self.counter
+    }
+
+    /// The chain key at [`Self::counter`]. Secret: it derives every secret from that counter on.
+    #[must_use]
+    pub fn key(&self) -> &Bytes32 {
+        &self.key
+    }
+
+    /// Move forward to `counter`, overwriting every key on the way. A counter at or below the
+    /// chain's changes nothing: the keys below it are gone.
+    pub fn advance(&mut self, counter: u128) {
+        while self.counter < counter {
+            self.counter += 1;
+            self.key = counter_secret(DS_CHAIN, &self.key, self.counter);
+        }
+    }
+
+    /// The chain key at `counter`, without moving the chain. [`None`] below the chain.
+    #[must_use]
+    pub fn key_at(&self, counter: u128) -> Option<Zeroizing<Bytes32>> {
+        if counter < self.counter {
+            return None;
+        }
+        let mut walk = self.clone();
+        walk.advance(counter);
+        Some(walk.key)
+    }
+
+    /// The secret under `label` at `counter`, `SHA256(label ‖ c_counter ‖ u128be(counter))`,
+    /// without moving the chain. [`None`] below the chain.
+    #[must_use]
+    pub fn secret_at(&self, label: &[u8], counter: u128) -> Option<Zeroizing<Bytes32>> {
+        let key = self.key_at(counter)?;
+        Some(counter_secret(label, &key, counter))
+    }
+
+    /// The secret under `label` at each of `counters`, which run in increasing order, in one
+    /// walk. Counters below the chain are left out.
+    pub fn secrets(
+        &self,
+        label: &[u8],
+        counters: impl Iterator<Item = u128>,
+    ) -> Vec<(u128, Zeroizing<Bytes32>)> {
+        let mut walk = self.clone();
+        counters
+            .filter(|&c| c >= self.counter)
+            .map(|c| {
+                walk.advance(c);
+                (c, counter_secret(label, &walk.key, c))
+            })
+            .collect()
+    }
+}
+
+/// The key is [`Zeroizing`], and the counter is no secret.
+impl zeroize::ZeroizeOnDrop for Chain {}
+
+impl core::fmt::Debug for Chain {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("Chain")
+            .field("counter", &self.counter)
+            .field("key", &"[REDACTED]")
+            .finish()
+    }
 }
 
 // ------------------------------------------------------------------------------------------
@@ -153,7 +273,27 @@ impl Window {
     ///
     /// [`Error::Malformed`] if `lookahead` is outside `1..=`[`SCAN_LOOKAHEAD_MAX`].
     pub fn opened(lookahead: usize) -> Result<Self, Error> {
-        Self::new(0, BTreeSet::from([0]), lookahead)
+        Self::handed_over(FIRST_COUNTER, lookahead)
+    }
+
+    /// The window of a channel handed over at counter `from` (§6): `high = from − 1`, and every
+    /// counter below `from` matched, so the first counter tried is `from`. [`Self::opened`] is
+    /// `from` = 1.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Malformed`] if `from` is 0 or 2¹²⁸ − 1, which no sender uses (§4), or
+    /// `lookahead` is outside `1..=`[`SCAN_LOOKAHEAD_MAX`].
+    pub fn handed_over(from: u128, lookahead: usize) -> Result<Self, Error> {
+        if from < FIRST_COUNTER
+            || from == u128::MAX
+            || !(1..=SCAN_LOOKAHEAD_MAX).contains(&lookahead)
+        {
+            return Err(Error::Malformed);
+        }
+        let high = from - 1;
+        let floor = high.saturating_sub(lookahead as u128 - 1);
+        Self::new(high, (floor..=high).collect(), lookahead)
     }
 
     fn new(high: u128, matched: BTreeSet<u128>, lookahead: usize) -> Result<Self, Error> {
@@ -205,6 +345,15 @@ impl Window {
     #[must_use]
     pub fn highest(&self) -> u128 {
         self.high
+    }
+
+    /// The lowest counter the window still tries, or `high + 1` if it tries none. A scanner
+    /// keeps its chain at this counter (§5): no candidate is below it, and it never moves down.
+    #[must_use]
+    pub fn lowest(&self) -> u128 {
+        self.candidates()
+            .next()
+            .unwrap_or_else(|| self.high.saturating_add(1))
     }
 
     /// The window's lookahead `L`.
@@ -309,6 +458,39 @@ mod tests {
     }
 
     #[test]
+    fn the_chain_only_moves_forward() {
+        let k = [7u8; 32];
+        let c1 = counter_secret(DS_CHAIN, &k, 1);
+        let c2 = counter_secret(DS_CHAIN, &c1, 2);
+        let mut chain = Chain::from_key(&k, 0);
+        assert_eq!((chain.counter(), chain.key()), (0, &k));
+        chain.advance(2);
+        assert_eq!((chain.counter(), chain.key()), (2, &*c2));
+        chain.advance(1);
+        assert_eq!(chain.counter(), 2, "a chain never moves back");
+        assert!(chain.key_at(1).is_none() && chain.secret_at(DS_CHAIN, 1).is_none());
+        assert_eq!(
+            *Chain::resume(2, c2.clone()).key_at(5).unwrap(),
+            *Chain::from_key(&k, 5).key()
+        );
+        assert_eq!(
+            *chain.secret_at(b"label", 4).unwrap(),
+            *counter_secret(b"label", Chain::from_key(&k, 4).key(), 4)
+        );
+        let walked = chain.secrets(b"label", [1, 2, 4, 9].into_iter());
+        assert_eq!(
+            walked.iter().map(|(c, _)| *c).collect::<Vec<_>>(),
+            [2, 4, 9]
+        );
+        for (c, ss) in walked {
+            assert_eq!(*ss, *chain.secret_at(b"label", c).unwrap());
+        }
+        assert_eq!(chain.counter(), 2, "reading ahead does not move the chain");
+        assert_ne!(channel_id(&k), *c1);
+        assert!(format!("{chain:?}").contains("[REDACTED]"));
+    }
+
+    #[test]
     fn a_counter_starts_at_1_and_stops_below_the_top() {
         let mut c = Counter::new();
         assert_eq!((c.take(), c.take(), c.next()), (Ok(1), Ok(2), 3));
@@ -342,6 +524,39 @@ mod tests {
             Window::opened(SCAN_LOOKAHEAD_MAX + 1),
             Err(Error::Malformed)
         );
+    }
+
+    #[test]
+    fn a_handed_over_window_starts_at_its_counter() {
+        let mut w = Window::handed_over(6, 4).unwrap();
+        assert_eq!(w.highest(), 5);
+        assert_eq!(w.candidates().collect::<Vec<_>>(), [6, 7, 8, 9]);
+        assert_eq!(w.lowest(), 6);
+        assert_eq!(Window::from_bytes(&w.to_bytes()).unwrap(), w);
+        w.commit(8);
+        assert_eq!(w.candidates().collect::<Vec<_>>(), [6, 7, 9, 10, 11, 12]);
+        assert_eq!(w.lowest(), 6);
+        w.commit(6);
+        w.commit(7);
+        assert_eq!(w.lowest(), 9);
+        assert_eq!(Window::handed_over(1, 4), Window::opened(4));
+        assert_eq!(Window::handed_over(0, 4), Err(Error::Malformed));
+        assert_eq!(Window::handed_over(u128::MAX, 4), Err(Error::Malformed));
+        let top = Window::handed_over(u128::MAX - 1, 4).unwrap();
+        assert_eq!(top.candidates().collect::<Vec<_>>(), [u128::MAX - 1]);
+    }
+
+    #[test]
+    fn the_lowest_counter_never_moves_down() {
+        let mut w = Window::opened(4).unwrap();
+        let mut low = w.lowest();
+        for c in [3, 1, 7, 5, 4, 6, 2, 11, 9, 8, 10] {
+            if w.candidates().any(|x| x == c) {
+                w.commit(c);
+            }
+            assert!(w.lowest() >= low, "after {c}");
+            low = w.lowest();
+        }
     }
 
     #[test]

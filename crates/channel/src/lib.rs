@@ -7,8 +7,8 @@
 //!
 //! | module | specified by | what it holds |
 //! |---|---|---|
-//! | [`pairwise`] | ERC-WWWW, `spec/ERC-WWWW-schemeid5.md`, §3 to §6 | the secret at a counter, the sender's counter, the scanner's window, role tags |
-//! | [`sap`] | ERC-WWWW, `spec/ERC-WWWW-schemeid5.md` | the offset and view tag (§1), payment secrets (§3), memos, the sender's and scanner's channels, the spend key |
+//! | [`pairwise`] | ERC-WWWW, `spec/ERC-WWWW-schemeid5.md`, §3 to §6 | the hash chain, the channel id, the sender's counter, the scanner's window, role tags |
+//! | [`sap`] | ERC-WWWW, `spec/ERC-WWWW-schemeid5.md` | the offset and view tag (§1), payment secrets (§3), memos, the sender's and scanner's channels, handover (§6), the spend key |
 //! | [`scheme3`] | ERC-KKKK, `spec/ERC-KKKK-erc8441-channels.md`, §2 to §6 | the options entry, ERC-8441's keys, combiner, payment and match, and the channel key |
 //! | [`blob`] | ERC-BBBB, `spec/ERC-BBBB-erc8441-blobs.md`, §2 to §7 | the ciphertext's layout in a blob, the blob form of a schemeId 3 announcement, and held announcements and their recovery |
 //!

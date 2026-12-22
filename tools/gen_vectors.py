@@ -86,6 +86,7 @@ def claim_cell(line: str) -> str:
 # separator that appears nowhere in the specification would derive every V5 row under the
 # wrong constant.
 DS_CHANNEL = b"pq-stealth/pairwise/v1"
+DS_CHAIN = b"pq-stealth/pairwise-chain/v1"
 DS_PAYMENT = b"pq-stealth/pairwise-payment/v1"
 # ERC-BBBB Section 3: an EIP-4844 blob, and a ciphertext 31 bytes per field element.
 FIELD_ELEMENTS_PER_BLOB = 4096
@@ -269,28 +270,48 @@ def channel_key(ss_ec: bytes, ss_pq: bytes, epk: bytes, ct: bytes, vpk: bytes, e
     return hashlib.sha3_256(ds + ss_ec + ss_pq + epk + ct + vpk + ek).digest()
 
 
-def payment_secret(k: bytes, counter: int) -> bytes:
-    """ERC-WWWW Section 3: SHA256(DS_payment || k_pairwise || u128be(counter))."""
-    return hashlib.sha256(DS_PAYMENT + k + u128be(counter)).digest()
+def chain_key(c: bytes, counter: int, at: int = 0) -> bytes:
+    """ERC-WWWW Section 3: c_counter, walked from the chain key `c` held at counter `at`.
+
+    c_0 = k_pairwise and c_i = SHA256(DS_chain || c_(i-1) || u128be(i)).
+    """
+    assert counter >= at
+    for i in range(at + 1, counter + 1):
+        c = hashlib.sha256(DS_CHAIN + c + u128be(i)).digest()
+    return c
 
 
-def payment(k: bytes, counter: int, spending_pt) -> tuple[bytes, bytes, bytes]:
-    """(ss_i, view_tag, address) of the memo at `counter`."""
-    ss_i = payment_secret(k, counter)
+def secret_of_chain_key(c_i: bytes, counter: int) -> bytes:
+    """ERC-WWWW Section 3: ss_i = SHA256(DS_payment || c_i || u128be(i))."""
+    return hashlib.sha256(DS_PAYMENT + c_i + u128be(counter)).digest()
+
+
+def payment_secret(k: bytes, counter: int, at: int = 0) -> bytes:
+    """ss_counter, from the chain key `k` held at counter `at` (k_pairwise when `at` is 0)."""
+    return secret_of_chain_key(chain_key(k, counter, at), counter)
+
+
+def payment(k: bytes, counter: int, spending_pt, at: int = 0) -> tuple[bytes, bytes, bytes]:
+    """(ss_i, view_tag, address) of the memo at `counter`, from the chain key `k` at `at`."""
+    ss_i = payment_secret(k, counter, at)
     stealth = vp.add(spending_pt, vp.mul(vp.h_of_ss(ss_i)[1]))
     return ss_i, vp.view_tag(ss_i), vp.address_of(stealth)
 
 
 def window_outcomes(k: bytes, spending_pt, lookahead: int, counters: list[int],
-                    lies: frozenset[int] = frozenset()) -> list[str]:
+                    lies: frozenset[int] = frozenset(), start: int = 1) -> list[str]:
     """ERC-WWWW Section 5's window, run over memos at `counters`, written from the prose.
 
-    A scanner keeps the highest matched counter h (0 when the channel opens) and the counters
-    it has matched in (h - L, h]. A memo matches at counter c >= 1 if h - L < c <= h + L, c is
-    not matched, the view tag of ss_c equals metadata[0] and the address of ss_c equals
-    stealthAddress.
+    The memos are the sender's, on the channel of key `k`. A scanner keeps the highest matched
+    counter h and the counters it has matched in (h - L, h], and holds only the chain key of
+    counter `start`, with h = start - 1 and every counter below `start` matched: `start` = 1
+    is a channel just opened (Section 6), and a later `start` a channel handed over there. A
+    memo matches at counter c if h - L < c <= h + L, c is not matched, the view tag of ss_c
+    equals metadata[0] and the address of ss_c equals stealthAddress.
     """
-    high, matched = 0, {0}
+    held = chain_key(k, start)
+    high = start - 1
+    matched = set(range(max(0, high - lookahead + 1), high + 1))
     out = []
     for idx, c in enumerate(counters):
         _, tag, addr = payment(k, c, spending_pt)
@@ -299,7 +320,8 @@ def window_outcomes(k: bytes, spending_pt, lookahead: int, counters: list[int],
         for cand in range(max(1, high - lookahead + 1), high + lookahead + 1):
             if cand in matched:
                 continue
-            _, t2, a2 = payment(k, cand, spending_pt)
+            # Every candidate is at or above `start`: the counters below it are matched.
+            _, t2, a2 = payment(held, cand, spending_pt, start)
             if t2 == tag and a2 == announced:
                 hit = cand
                 break
@@ -444,29 +466,55 @@ def channel_rows(t1: dict) -> dict[str, dict]:
     # V5-01..V5-08 -- schemeId 5 memos (ERC-WWWW Sections 1 to 5), from V5-12's key. No KEM
     # below this: any 32-byte key would do, and V5-12's is used so every row shares one.
     # ----------------------------------------------------------------------------------
-    big = 2**64
-    counters = (1, 2, big)
+    counters = (1, 2, 3)
+    chain_keys = {str(i): hx(chain_key(k, i)) for i in counters}
     secrets = {str(i): hx(payment_secret(k, i)) for i in counters}
-    v["V5-01"] = {"claim": "ss_i = SHA256(\"pq-stealth/pairwise-payment/v1\" || k_pairwise || "
-                           "u128be(i)), the counter 16 bytes big-endian",
+    # A chain key held at counter 2^64, e.g. by a delegate: any 32 bytes do, and nobody walks
+    # 2^64 steps from k_pairwise to reach it. The 16-byte counter is what is pinned here.
+    big = 2**64
+    c_big = bytes([0x5c]) * 32
+    ss_big = secret_of_chain_key(c_big, big)
+    c_1 = chain_key(k, 1)
+
+    def wrong_ss_1(counter_bytes: bytes, appended: bool = False) -> str:
+        if appended:
+            c = hashlib.sha256(k + counter_bytes + DS_CHAIN).digest()
+            return hx(hashlib.sha256(c + counter_bytes + DS_PAYMENT).digest())
+        c = hashlib.sha256(DS_CHAIN + k + counter_bytes).digest()
+        return hx(hashlib.sha256(DS_PAYMENT + c + counter_bytes).digest())
+
+    v["V5-01"] = {"claim": "c_0 = k_pairwise, c_i = SHA256(\"pq-stealth/pairwise-chain/v1\" "
+                           "|| c_(i-1) || u128be(i)) and ss_i = "
+                           "SHA256(\"pq-stealth/pairwise-payment/v1\" || c_i || u128be(i)), "
+                           "the counter 16 bytes big-endian",
                   "given": {"k_pairwise": hx(k), "k_pairwise_from": "V5-12",
                             "counters": [str(i) for i in counters],
+                            "resume": {"counter": str(big), "chain_key": hx(c_big),
+                                       "chain_key_is": "a chain key held at counter 2^64, "
+                                                       "e.g. by a delegate. Any 32 bytes "
+                                                       "do"},
                             "counters_are": "decimal strings, because 2^64 is past the "
                                             "integers most JSON parsers read exactly"},
-                  "expect": {"ss_by_counter": secrets,
+                  "expect": {"chain_key_by_counter": chain_keys,
+                             "ss_by_counter": secrets,
                              "view_tag_by_counter": {i: hx(vp.view_tag(bytes.fromhex(s)))
-                                                     for i, s in secrets.items()}},
+                                                     for i, s in secrets.items()},
+                             "resume": {"ss": hx(ss_big), "view_tag": hx(vp.view_tag(ss_big)),
+                                        "next_chain_key": hx(chain_key(c_big, big + 1, big))}},
                   "wrong": {
-                      "counter_8_bytes": hx(hashlib.sha256(
-                          DS_PAYMENT + k + (1).to_bytes(8, "big")).digest()),
-                      "counter_little_endian": hx(hashlib.sha256(
-                          DS_PAYMENT + k + (1).to_bytes(16, "little")).digest()),
-                      "separator_appended": hx(hashlib.sha256(
-                          k + u128be(1) + DS_PAYMENT).digest()),
-                      "note": "each for counter 1, and each a different payment secret: the "
-                              "counter is never published, so sender and scanner must encode "
-                              "it the same way or every memo is lost. Counter 2^64 does not "
-                              "fit in 8 bytes"}}
+                      "ss_from_k_pairwise": hx(secret_of_chain_key(k, 1)),
+                      "ss_is_chain_key": hx(c_1),
+                      "counter_8_bytes": wrong_ss_1((1).to_bytes(8, "big")),
+                      "counter_little_endian": wrong_ss_1((1).to_bytes(16, "little")),
+                      "separator_appended": wrong_ss_1(u128be(1), appended=True),
+                      "note": "each for counter 1, and each a different payment secret. "
+                              "Taking ss_i from k_pairwise is the chain left out, so anyone "
+                              "holding the channel's state holds every earlier payment; "
+                              "using c_i itself as ss_i publishes, through the address, a "
+                              "value that derives every later chain key. The counter is "
+                              "never published, so sender and scanner must encode it the "
+                              "same way or every memo is lost. Counter 2^64 does not fit in "
+                              "8 bytes"}}
 
     ss_1, tag1, addr1 = payment(k, 1, spending_pt)
     _, tag0, addr0 = payment(k, 0, spending_pt)
@@ -609,6 +657,39 @@ def channel_rows(t1: dict) -> dict[str, dict]:
                                     "included out of order; trying every counter below h, "
                                     "which makes the window unbounded; or matching a replayed "
                                     "memo again, which reports one payment twice"}}
+
+    handed_at = 5
+    c_handed = chain_key(k, handed_at)
+    seq_h = [4, 5, 3, 7, 6, 1]
+    handed_memos = []
+    for c in seq_h:
+        _, t, a = payment(k, c, spending_pt)
+        handed_memos.append({"stealthAddress": hx(a), "metadata": hx(t), "sent_at_counter": c})
+    outcomes_h = window_outcomes(k, spending_pt, lookahead, seq_h, start=handed_at)
+    assert outcomes_h == ["skip", "match at counter 5", "skip", "match at counter 7",
+                          "match at counter 6", "skip"], outcomes_h
+    v["V5-07a"] = {"claim": "a channel handed over at counter j, as (j, c_j, spending_pk), "
+                            "starts with h = j - 1 and every counter below j matched: it "
+                            "finds memos at j and above, and none below",
+                   "given": {"from": str(handed_at), "chain_key": hx(c_handed),
+                             "chain_key_is": "c_5 of V5-12's channel, as V5-01 walks it",
+                             "spending_pk": hx(spending_pk),
+                             "SCAN_LOOKAHEAD": lookahead,
+                             "memos_in_order": handed_memos},
+                   "expect": {"outcomes": outcomes_h,
+                              "why": ["4 < 5, below the handover",
+                                      "the first counter handed over",
+                                      "3 < 5, below the handover",
+                                      "inside the window above h = 5",
+                                      "out of order, inside the band below h = 7",
+                                      "1 < 5, below the handover"]},
+                   "wrong": {"c_5_read_as_c_1": hx(secret_of_chain_key(c_handed, 1)),
+                             "note": "opening the handed-over channel as a new one, with "
+                                     "h = 0 and the chain key read as c_1: the secret it "
+                                     "derives at counter 1 is no memo's, and the channel's "
+                                     "memos at 5 and above are past its window. Or handing "
+                                     "over k_pairwise, which gives the delegate counters 1 "
+                                     "to 4 as well"}}
 
     stealth1 = vp.add(spending_pt, vp.mul(vp.h_of_ss(payment_secret(k, 1))[1]))
     lie1 = vp.keccak256(vp.encode_uncompressed(stealth1))[12:32]

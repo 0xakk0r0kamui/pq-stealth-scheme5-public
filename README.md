@@ -25,7 +25,7 @@ Only the announcement layer is post-quantum: spending stays on ordinary secp256k
 | registration gas, first time | schemeId 3 meta-address 1,240,259 (ERC-8441's own), schemeId 5 options 47,181 |
 | a whole payment (announce, fund, spend) | schemeId 3 opening 130,170, schemeId 5 memo 68,961 |
 
-A classical announcement of 34 B with no zero byte costs 28,313 gas, so an opening costs 3.11x that, 1.03x in the blob form before its blob gas, and a memo 0.95x. On the other hand, both sides keep a channel key and a counter per channel, and a channel has no forward secrecy.
+A classical announcement of 34 B with no zero byte costs 28,313 gas, so an opening costs 3.11x that, 1.03x in the blob form before its blob gas, and a memo 0.95x. On the other hand, both sides keep a chain key and a counter per channel, and a chain key that leaks gives every later memo on its channel until a new channel replaces it.
 
 ## Channels
 
@@ -36,6 +36,8 @@ ERC-WWWW Section 2 lists what a key source has to guarantee: both parties hold t
 Under the channel option the opening is an ERC-8441 payment, byte for byte, and nothing onchain marks it as an opening. Both sides derive the channel key from the payment's own hybrid exchange under a separate domain separator, which costs a scanner one hash per matched payment and a sender one hash per payment.
 
 A sender sends its first memo only once the opening is in a finalized block, and keeps every memo within 20 counters of its last finalized memo and of any memo still pending, so the scanner's window always finds it. When a recipient registers new keys, e.g. after a key leaked or to end a delegation, each sender stops using its channel and its next payment opens a new one under the new keys.
+
+Both sides walk a hash chain from the channel key, one step per memo, and keep only the chain key of the lowest counter they still need. So a stolen device, a backup or a delegated scanner holding a channel's state finds the memos from its counter on and none before. A recipient can hand one channel to a scanning service from a chosen counter as `(channel_id, j, c_j, spending_pk)`, without the tracking key, and the service sees that channel from `j` on and nothing else. The tracking key still gives every channel key from its opening, so a device that holds it gets no forward secrecy from the chain, and recovery from the tracking key still finds every memo.
 
 ## Blobs
 
@@ -61,7 +63,7 @@ All three are drafts: none has an ERC number or a `discussions-to` thread yet, a
 | `crates/core` | errors, the delegation check, the deterministic seed streams used by the vectors and the harness, and schemeId 3's `StealthScheme` trait |
 | `crates/ec` | secp256k1: SEC1 decoding, ECDH, scalar and point addition, the address |
 | `crates/kem` | ML-KEM-1024, over `ml-kem`, checked against NIST's ACVP cases |
-| `crates/channel` | `pairwise` and `sap` (ERC-WWWW): the payment secret, the sender's counter, the scanner's window, role tags, memos, the sender's and scanner's channels, persistence and the spend key, from any 32-byte key; `scheme3` (ERC-KKKK Sections 2 to 6): the options entry, ERC-8441's keys, combiner, payment and match, and the channel key; `blob` (ERC-BBBB Sections 2 to 7): the layout, the blob form, and held announcements and their recovery |
+| `crates/channel` | `pairwise` and `sap` (ERC-WWWW): the hash chain, the payment secret, the sender's counter, the scanner's window, role tags, memos, the sender's and scanner's channels, handover, persistence and the spend key, from any 32-byte key; `scheme3` (ERC-KKKK Sections 2 to 6): the options entry, ERC-8441's keys, combiner, payment and match, and the channel key; `blob` (ERC-BBBB Sections 2 to 7): the layout, the blob form, and held announcements and their recovery |
 | `vectors/` | the fixtures, each row saying what it pins and which wrong output it catches |
 | `harness/` | the gas harnesses: real transactions against the pinned contracts, with their receipts |
 | `tools/` | fixture generation, size derivation, and offline checks of the receipts and documents |
@@ -102,10 +104,12 @@ python3 harness/bench.py all --check
 ## Implementation notes
 
 Secrets:
-- owned seeds, shared secrets, channel keys and offsets use `zeroize::Zeroizing`, and spending keys use `secrecy::SecretBox<[u8; 32]>`. Signer input is borrowed with `pqsa_channel::sap::spend_key_bytes(&key)`
+- owned seeds, shared secrets, channel keys, chain keys and offsets use `zeroize::Zeroizing`, and spending keys use `secrecy::SecretBox<[u8; 32]>`. Signer input is borrowed with `pqsa_channel::sap::spend_key_bytes(&key)`
 - persisted channel records (`sap::SenderChannel::to_bytes`, `sap::ScannerChannel::to_bytes`) are secret and returned as `Zeroizing<Vec<u8>>`, and a unit test pins their bytes. The aggregate secret types redact their `Debug` output
 
-Counters: `SenderChannel::pay` takes the highest counter whose memo is finalized and the lowest one still pending, both read from the chain, and returns `None` rather than a memo the scanner's window could miss. `SenderChannel` is not `Clone`, since two copies of one counter would use each counter twice.
+Chain: a channel holds its id and one `pairwise::Chain`, which only moves forward and overwrites each key it leaves, and never `k_pairwise`. A sender's record is 114 B, `0x01 ‖ channel_id ‖ c_next ‖ spending_pk ‖ next`, and a scanner's holds the chain key of its window's lowest counter. A unit test checks that neither record holds `k_pairwise` or any chain key or payment secret below its counter. `ScannerChannel::hand_over(j)` and `ScannerChannels::take_over` move a channel to another scanner from counter `j`.
+
+Counters: `SenderChannel::pay` takes the highest counter whose memo is finalized and the lowest one still pending, both read onchain, and returns `None` rather than a memo the scanner's window could miss. `SenderChannel` is not `Clone`, since two copies of one counter would use each counter twice.
 
 Roles: `SenderChannel` and `ScannerChannel` are separate types with no conversion between them, and each persisted record starts with a role byte that the other type refuses. Hence a wallet that both sends and receives cannot report its own memos as incoming payments.
 

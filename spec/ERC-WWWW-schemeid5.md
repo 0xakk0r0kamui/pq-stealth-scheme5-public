@@ -22,8 +22,12 @@ a sender and a recipient who already share a 32-byte key, the channel key,
 and the recipient's secp256k1 spending public key.
 Each payment on the channel, a memo, announces only ERC-5564's one-byte view tag,
 and costs less gas than a classical announcement.
-From the key and a counter, both parties derive a fresh payment secret for each memo,
+Both parties walk a hash chain from the key, one step per memo,
+and derive each memo's payment secret from its chain key,
 with no public-key operation and nothing on the wire that names the counter.
+Each party keeps only the chain key of the lowest counter it still needs,
+so its channel state gives none of the memos below it,
+and a scanner can hand a channel over from a chosen counter on.
 
 `schemeId` 5 does not specify how the channel key is established.
 It states what any method of establishing the key has to guarantee (Section 2),
@@ -37,7 +41,7 @@ The scheme protects the announcement layer only.
 Each stealth address is still an ordinary externally owned account (EOA) controlled by a secp256k1 key,
 so spending stays vulnerable to a quantum attacker.
 It uses the deployed ERC-5564 announcer as it is, with no protocol change and no new contract.
-The sender and the recipient each have to keep a channel key and a counter per channel.
+The sender and the recipient each have to keep a chain key and a counter per channel.
 
 | | `schemeId` 5 |
 |---|---|
@@ -58,15 +62,23 @@ so each per-payment exchange costs 1568 bytes to publish and a decapsulation to 
 Many payments go to a recipient the sender has paid before, e.g., salaries, subscriptions or regular suppliers.
 For these payments the key exchange does not need to be repeated:
 after one exchange both parties share a secret,
-and a pseudorandom function (PRF) over a counter gives each later payment a fresh secret.
+and a hash chain over a counter gives each later payment a fresh secret.
 Its announcement then carries only the one-byte view tag.
+
+A shared key also lets each party limit what its state gives away.
+Both parties step the chain forward and erase the keys behind them,
+so a stolen device, a backup or a delegated scanner holding a channel's state from some counter on
+can find the memos from that counter on and none before it.
+A recipient can therefore delegate one channel from a chosen counter,
+without the memos it received before.
 
 The way the key is established can change without changing the payments,
 for example to a cheaper or stronger key exchange, or to a new way of carrying a ciphertext.
 This ERC therefore specifies only what a payment on a channel is and how both parties keep the channel,
 and leaves the key exchange to other specifications.
 
-On the other hand, both parties have to keep state, a channel has no forward secrecy,
+On the other hand, both parties have to keep state,
+a chain key that leaks gives every later memo on its channel until a new channel replaces it,
 and an observer can tell memos from other announcements.
 A sender that cannot keep state pays under a per-payment scheme instead.
 
@@ -129,12 +141,14 @@ These definitions are ERC-8441's, and differ from ERC-5564's `schemeId` 1 in fou
 ### 2. Channels
 
 A channel runs from a **sender**, who pays, to a **recipient**, who is paid.
-Both parties hold
+Both parties start from
 
 - `k_pairwise`, the 32-byte channel key, and
 - `spending_pk`, the recipient's secp256k1 spending public key, whose secret key `spending_sk` only the recipient holds.
 
-The sender also keeps a counter (Section 4) and the recipient's scanner a window (Section 5).
+Neither party keeps `k_pairwise` once the channel is set up:
+each keeps a chain key in its place (Section 3),
+the sender with a counter (Section 4) and the recipient's scanner with a window (Section 5).
 A channel runs in one direction.
 Two parties who pay each other use one channel each way, with independent keys.
 
@@ -165,15 +179,28 @@ ERC-KKKK derives `k_pairwise` from every ERC-8441 `schemeId` 3 payment to a reci
 and its `spending_pk` is the recipient's ERC-8441 spending key.
 That payment, the opening, belongs to `schemeId` 3, and is announced, matched and spent under its rules.
 
-### 3. Payment secrets
+### 3. The chain and payment secrets
+
+Both parties derive one chain key per counter from `k_pairwise`:
+
+```
+c_0  = k_pairwise
+c_i  = SHA256("pq-stealth/pairwise-chain/v1" || c_(i-1) || u128be(i))          32 B
+```
 
 The memo at counter `i ≥ 1` uses the payment secret
 
 ```
-ss_i = SHA256("pq-stealth/pairwise-payment/v1" || k_pairwise || u128be(i))     32 B
+ss_i = SHA256("pq-stealth/pairwise-payment/v1" || c_i || u128be(i))            32 B
 ```
 
 and derives its stealth key pair and address from `ss_i` and `spending_pk`, as in Section 1.
+A chain key `c_j` gives every chain key and payment secret at counters `j` and above,
+and none below `j`, since each step is a one-way function of the key before it.
+A party that holds `c_j` and has erased every earlier chain key, `k_pairwise` included,
+holds nothing that gives a memo below `j`.
+Sections 4 to 6 state which chain key each party keeps.
+
 Counter 0 is never a memo:
 a key source whose key comes with a payment, such as ERC-KKKK's opening, already has that payment,
 and leaving counter 0 out keeps it from having a second secret derived from `k_pairwise`.
@@ -182,17 +209,20 @@ so it needs no new verifier and no consensus change.
 
 ```
 memo, counter i = 1, 2, ...:
-  sender    : announce(5, address(ss_i), empty, view_tag(ss_i)); pay the address      (Section 4)
+  sender    : announce(5, address(ss_i), empty, view_tag(ss_i)); pay the address;
+              keep c_(i+1) in place of c_i                                             (Section 4)
   scanner   : for each channel, compare the view tag, then the address,
-              of ss_c for each counter c in the channel's window                       (Section 5)
+              of ss_c for each counter c in the channel's window;
+              keep the chain key of the window's lowest counter                        (Section 5)
   recipient : stealth_sk = (spending_sk + H(ss_i)) mod n                               (Section 7)
 ```
 
 ### 4. Sender
 
-The sender keeps, for each channel, `k_pairwise`, `spending_pk`, and the next unused counter, starting at 1.
-For each memo it takes the next unused counter `i`, derives `ss_i` (Section 3)
-and `address` from it and `spending_pk` (Section 1),
+The sender keeps, for each channel, `spending_pk`, the next unused counter `i`, starting at 1,
+and its chain key `c_i`.
+For each memo it takes the next unused counter `i`, derives `ss_i` from `c_i` (Section 3),
+replaces `c_i` with `c_(i+1)`, derives `address` from `ss_i` and `spending_pk` (Section 1),
 calls ERC-5564 `announce(5, address, ephemeralPubKey, view_tag(ss_i))` with an empty `ephemeralPubKey`,
 and pays `address`.
 The `stealthAddress` argument MUST be `address`, because scanners compare against it.
@@ -201,7 +231,7 @@ The sender MAY append ERC-5564's token metadata after the view tag.
 1. A sender MUST use each counter at most once, in increasing order.
    A repeated counter repeats the stealth address,
    which links the two payments on-chain and puts both on one key.
-2. A sender MUST persist the next unused counter before it sends the memo that uses it,
+2. A sender MUST persist the next unused counter, with its chain key, before it sends the memo that uses it,
    so that a crash cannot lead it to reuse a counter.
    A counter persisted but never sent leaves a gap, which the scanner's window absorbs within item 3's bound (Section 5).
 3. A sender MUST NOT send the memo at counter `i` unless `i ≤ f + SCAN_LOOKAHEAD`,
@@ -212,6 +242,9 @@ The sender MAY append ERC-5564's token metadata after the view tag.
    A sender at this bound waits for its memos to be finalized, or establishes a new channel.
 4. If `H(ss_i)` fails (Section 1), the sender skips counter `i` and uses `i + 1`.
 5. A counter MUST be less than 2^128 - 1, so that the next counter still fits in 16 bytes.
+6. A sender MUST NOT keep `k_pairwise`, or a chain key below its next unused counter,
+   once it holds the chain key of that counter.
+   A key kept below it gives every memo the sender has sent above that key (Security Considerations).
 
 A sender MAY keep more than one channel to the same recipient.
 A sender that loses a channel's state, or may have, MUST NOT guess its counter,
@@ -225,8 +258,9 @@ A scanner processes each announcement under `schemeId` 5 whose `ephemeralPubKey`
 and whose `metadata` is non-empty (Section 8).
 It keeps, for each channel it receives on,
 `h`, the highest counter it has matched,
-and which counters in `(h - SCAN_LOOKAHEAD, h]` it has matched.
-A channel starts with `h = 0` and counter 0 matched.
+which counters in `(h - SCAN_LOOKAHEAD, h]` it has matched,
+and the chain key of the window's lowest counter, or of `h + 1` if the window is empty.
+A channel starts with `h = 0`, counter 0 matched, and `c_1`.
 The channel's window is every counter `c` with
 
 ```
@@ -241,17 +275,22 @@ view_tag(ss_c) == metadata[0]   and   address(spending_pk + H(ss_c)·G) == steal
 ```
 
 On a match the scanner reports the payment `(stealthAddress, ss_c)`, records `c` as matched,
-and sets `h` to `c` if `c` is greater.
+sets `h` to `c` if `c` is greater,
+and steps its chain key up to the window's new lowest counter.
+The lowest counter never moves down:
+a counter leaves the window from below only when it is matched or falls out of the band below `h`.
+A scanner MUST NOT keep `k_pairwise`, or a chain key below its window's lowest counter,
+once it holds the chain key of that counter.
 A scanner MUST NOT report a memo that matches no channel.
 A scanner MUST try every counter in the window of every channel it keeps live,
-and MAY try more: a larger `SCAN_LOOKAHEAD`, or counters below the window.
+and MAY try more with a larger `SCAN_LOOKAHEAD`.
 The counters above `h` absorb gaps the sender left (Section 4),
 and those below `h` find memos included out of order.
 
 The address comparison decides a match.
 The one-byte view tag only lets a scanner skip the offset,
 the point arithmetic and the address hash for 255 of 256 candidates.
-The view tag depends only on the channel key and the counter,
+The view tag depends only on the chain and the counter,
 so a scanner MAY derive each channel's window of view tags once
 and look each memo's `metadata[0]` up in it.
 A memo then costs one lookup per channel,
@@ -266,9 +305,18 @@ and a scanner SHOULD also deduplicate matches by stealth address.
 ### 6. Channel state
 
 **Adding a channel.** A scanner adds a channel when its key source gives it one.
+It derives `c_1` and the channel's identifier
+
+```
+channel_id = SHA256("pq-stealth/pairwise-id/v1" || k_pairwise)                 32 B
+```
+
+keeps both, and erases `k_pairwise`.
+The identifier gives no chain key and no payment secret,
+and lets the scanner recognise the key if it is given again.
 A scanner MUST NOT add a channel it already holds:
-a key it already holds, given again, changes nothing,
-and MUST NOT reset the channel's `h` or matched counters.
+a key whose `channel_id` it holds, given again, changes nothing,
+and MUST NOT reset the channel's `h`, matched counters or chain key.
 
 **Late keys.** A scanner can obtain a key after memos on it were published,
 for example from an ERC-KKKK opening whose ciphertext was delivered again (ERC-KKKK Section 6), or from a backup.
@@ -285,14 +333,25 @@ Otherwise it reports a memo it sent as a memo it received.
 Persisted channel state SHOULD record which of the two roles it belongs to,
 and an implementation MUST NOT restore it into the other role.
 
+**Handing a channel over.** A scanner MAY hand a channel to another scanner from a counter `j`
+at or above its window's lowest counter, by giving it `(channel_id, j, c_j, spending_pk)`.
+The receiving scanner adds the channel with `h = j - 1`, every counter below `j` matched, and `c_j`,
+and from then on keeps it as any other channel.
+It finds the channel's memos at `j` and above, and none below.
+A scanner moving to a new device hands its channels over from their lowest counters,
+and a recipient delegating one channel hands it over from the counter where the delegation starts.
+A channel handed over cannot be taken back:
+`c_j` gives every later memo on the channel (Security Considerations).
+
 **Idle channels.** A scanner MAY stop deriving the window of a channel that has had no memo for a period of its choosing.
 A scanner that does so MUST NOT present the channel to its user as live,
-and SHOULD keep enough to resume it: the channel key, `spending_pk` and `h`.
+and SHOULD keep enough to resume it: `channel_id`, `spending_pk`, the window and its chain key.
 Resuming then only needs a rescan of that channel's memos since it was retired.
 This ERC does not specify the period.
 
 **Recovery.** A scanner's state is derivable from its channel keys and the announcement log.
 A recipient who has lost it SHOULD recover its channel keys from their key sources (Section 2, item 5),
+add each channel as in this section, from `c_1`,
 and then process every memo against them in the order they were published, with the window of Section 5.
 A recovering scanner MAY use a larger `SCAN_LOOKAHEAD`.
 
@@ -307,8 +366,8 @@ The recipient SHOULD check that `stealth_sk·G` gives the matched address before
 A one-time key and its `ss_i` together give the master spending key:
 `spending_sk = (stealth_sk - H(ss_i)) mod n`.
 Implementations MUST NOT disclose both for the same payment.
-A channel key gives every `ss_i` on its channel,
-so implementations MUST NOT disclose a channel key together with any one-time key from that channel.
+A channel key gives every `ss_i` on its channel, and a chain key `c_j` every `ss_i` with `i ≥ j`,
+so implementations MUST NOT disclose a channel key or chain key together with a one-time key whose `ss_i` it gives.
 
 ### 8. Wire format
 
@@ -362,16 +421,16 @@ A scanner cannot tell these apart, so it skips the memo.
 ### Why `schemeId` 5 does not specify the key exchange
 
 A memo needs only a shared key and the recipient's spending key.
-The payment secret, the counter, the window, replay and recovery do not depend on how the key was produced.
+The chain, the payment secret, the counter, the window, replay and recovery do not depend on how the key was produced.
 If they are specified once, a key exchange only has to derive one more key to support memos,
 and a scanner can accept keys from a new source without a new message format.
 Questions such as where a post-quantum ciphertext is carried stay out of the memo format.
 Section 2 lists what a key source has to provide,
 so that a new key source can be checked against that list.
 
-The same construction is used by Bitcoin Improvement Proposal (BIP) 47 reusable payment codes,
-which derive many addresses per sender and recipient from one notification and an index,
-and by Aztec's tag hopping and Starknet's channels.
+Bitcoin Improvement Proposal (BIP) 47 reusable payment codes also derive many addresses per sender and recipient
+from one notification and an index,
+and so do Aztec's tag hopping and Starknet's channels.
 
 ### Why memos start at counter 1
 
@@ -391,7 +450,7 @@ and a sender keeps every memo inside it (Section 4, item 3).
 A sender that pays faster than its memos are finalized reaches that bound, and waits or opens a second channel.
 `SCAN_LOOKAHEAD` is fixed at 20, as BIP 44 fixes its gap limit at 20,
 because implementations have to agree on it.
-Each counter in a window costs two SHA-256 calls, one for `ss_c` and one for its view tag,
+Each counter in a window costs three SHA-256 calls, one chain step, one for `ss_c` and one for its view tag,
 and a window has at most `2 · SCAN_LOOKAHEAD` counters.
 
 ### Why the window extends below the highest matched counter
@@ -403,12 +462,33 @@ a memo included after a later one would be missed.
 The window therefore also covers `SCAN_LOOKAHEAD` counters below it,
 and the scanner remembers which of those it has matched, so a replayed memo is not reported twice.
 
-### Why the secret is SHA-256 of a separator, the channel key and the counter
+### Why a hash chain
 
-After the key is established both parties hold `k_pairwise` and need a PRF over the counter.
-SHA-256 under a domain separator, with fixed-length inputs, serves as that PRF.
-The secret does not need to bind how the key was established,
+After the key is established both parties need a fresh secret per counter.
+A pseudorandom function (PRF) keyed with `k_pairwise` and applied to the counter would give one,
+but both parties would then keep `k_pairwise` for the life of the channel,
+and whoever later obtained either party's state, a backup of it, or a delegated scanner's copy
+could link every memo the channel had carried.
+A hash chain gives the secrets from state that only moves forward:
+each party keeps the chain key of the lowest counter it still needs, and that key gives nothing below it.
+A scanner can then hand a channel over from any counter it still holds,
+and the receiver gets the memos from there on and no earlier one.
+
+The chain steps once per counter.
+A chain that stepped once per epoch of `E` counters would save a hash per counter,
+and would leave up to `E - 1` memos below a party's counter derivable from its state,
+with `E` one more parameter both sides have to agree on.
+The payment secret hashes `c_i` under its own domain separator rather than using `c_i`,
+so that no value that derives a memo's address also derives the next chain key.
+Each step binds its counter, as the payment secret does,
+so a step cannot be applied at the wrong position.
+The chain and the secret do not need to bind how the key was established,
 since the key source binds that into `k_pairwise` (Section 2, item 3).
+
+This is the symmetric-key ratchet of the Signal protocol's message keys,
+without its Diffie-Hellman steps:
+a channel carries no message from the recipient back to the sender that could carry them.
+Hence a channel has forward secrecy for its state, and no protection after a compromise (Security Considerations).
 
 ### Why a channel runs one way
 
@@ -504,7 +584,7 @@ and, where a mistake is likely, the wrong output it distinguishes.
 |---|---|---|
 | [`vectors/section-1.json`](../assets/eip-WWWW/vectors/section-1.json) | 6 | Section 1: the offset, its range check, byte order and the view tag |
 | [`vectors/section-2.json`](../assets/eip-WWWW/vectors/section-2.json) | 6 | Sections 4, 5, 7 and 8: memos, their stealth keys and wire shape, and the address as the deciding test |
-| [`vectors/section-3.json`](../assets/eip-WWWW/vectors/section-3.json) | 2 | Sections 3 and 5: the payment secret at each counter, and the window |
+| [`vectors/section-3.json`](../assets/eip-WWWW/vectors/section-3.json) | 3 | Sections 3, 5 and 6: the chain and the payment secret at each counter, the window, and a channel handed over |
 
 Section 1's rows are ERC-8441's, with the same values and identifiers, so there is no `V1-06`.
 The `V5-` prefix identifies `schemeId` 5 vectors, and ERC-KKKK's `section-4.json` continues the same identifiers.
@@ -520,17 +600,24 @@ Two conventions apply to the vectors:
 
 ```
 V5-01  k_pairwise = d8e180fff65cb2c76e9d0c63b542927e53623ed101b479c3d25f5a2e9e171de0
-       ss_1       = 2bd6df09e08c918174c6bc74c14efc3f617257a5e86b0a633cb877452b58d3dc
-       ss_2       = 7ee5e4993c9427ca2a7977dc503f295c827af2ccce67c7fde2670133546d1758
-       ss_(2^64)  = 05c7a61bd215fede00f8a28c6f368fdb773b6d18c2ea7ce514ce868ad203413e
+       c_1        = 3ea54586e6246d72aa1f076a9a95487fcb5bed9e22cf8394dd96d4bcd1aeb49e
+       c_2        = 5a66a840f7e0e9d146fa0b9f027def90a49d96011fb320c31c20489571c5a79f
+       ss_1       = 9c890fe7206ac60c0dc143a093f27bf8dcb1b449de12c100ef1d6790980d6dc7
+       ss_2       = 5b626066d0a05ece67b8629d097785635b47e675d48669a80f4015d4a531c2da
+       given c_(2^64) = 5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c:
+       ss_(2^64)  = c2c7dee08c566ac804afba3a1182383bfe26937d72361a36fbe94c98e3823eca
 
 V5-02  spending_pk = 03baf7689c0a3558fb604589036a8d1e4b685d909f6e0e2c6018a14049ae64ec26
-       counter 1: announce(5, d8da099cb0113f356e21b639892353e944d5173a, empty, c8)
-       counter 2: announce(5, 9965f37a01c871f620f27e55cd17969815d97c2d, empty, 95)
-       counter 3: announce(5, f412ef441cd151f2a103618350edb39e76ca2304, empty, 32)
+       counter 1: announce(5, 53e6ce27ee64c9b1083ba1f6d0ac0004b938e489, empty, 04)
+       counter 2: announce(5, a784c055a57055856225feddbdca759348136d7f, empty, 41)
+       counter 3: announce(5, e8ca99b33522c9be51241091cd92769f27a2dbfa, empty, 8a)
 
 V5-07  SCAN_LOOKAHEAD = 20, a channel just added (h = 0); memos sent at counters 21, 20, 1, 1, 21, 41, 2, 22
        skip, match 20, match 1, skip, match 21, match 41, skip, match 22
+
+V5-07a the same channel handed over at counter 5, c_5 = 762ef33e35f1e1dbbb50829f445d846b01e4c7038927c7c2eeb7f1162045f765;
+       memos sent at counters 4, 5, 3, 7, 6, 1
+       skip, match 5, skip, match 7, match 6, skip
 ```
 
 ## Security Considerations
@@ -557,6 +644,7 @@ It does nothing for the rest of the on-chain transaction graph:
 
 Every payment secret on a channel is derived from `k_pairwise`,
 so whoever obtains `k_pairwise` can link every memo on the channel and derive its payment secret.
+The chain of Section 3 limits what a party's state gives, and leaves what `k_pairwise` gives unchanged.
 A key source's strength is the channel's (Section 2, item 2).
 Breaking one key exchange opens every payment on its channel, past and future,
 while breaking one per-payment exchange opens one payment.
@@ -575,13 +663,27 @@ A sender that announces every payment from one account links its own announcemen
 under every scheme.
 A sender that wants its payments to one recipient to be unlinkable to each other SHOULD announce from separate accounts or through a relayer.
 
-### No forward secrecy within a channel
+### Forward secrecy of channel state
 
-`k_pairwise` is fixed for the life of a channel and derives every payment secret on it.
-Anyone who obtains a channel key can link every past and future payment on that channel,
-and derive their payment secrets.
-Under a per-payment scheme the same loss affects one payment.
-A sender that wants to limit it SHOULD establish a new channel from time to time,
+A party's state holds one chain key per channel, at the lowest counter it still needs (Sections 4 to 6).
+Whoever obtains that state, e.g., from a stolen device, a backup or a scanner a channel was handed to,
+can link the channel's memos from that counter on and derive their payment secrets,
+and learns nothing about the memos below it.
+An implementation that keeps `k_pairwise` or an earlier chain key loses this for every memo above that key,
+which Sections 4 and 5 forbid.
+
+This holds against the loss of channel state alone.
+Whoever can recompute `k_pairwise` from its key source walks the chain from `c_0`
+and finds every memo on the channel, past and future,
+as a recovering recipient does (Section 6).
+A key source states which secrets give `k_pairwise` (Section 2, item 2),
+and a party that keeps those secrets beside its channel state gets no forward secrecy from the chain.
+
+The chain gives no protection after a compromise.
+Both parties step the same chain with no fresh input,
+so a leaked chain key keeps giving every later memo on its channel.
+Only a new channel, from a new key, ends that exposure.
+A sender that wants to bound it SHOULD establish a new channel from time to time,
 at the cost of its key source.
 
 ### Spending once a CRQC exists
@@ -589,7 +691,7 @@ at the cost of its key source.
 Spending is secp256k1, so a CRQC breaks it the way it breaks every EOA.
 A spend reveals the stealth address's public key, from which the private key can then be computed.
 A CRQC also recovers `spending_sk` from a published `spending_pk`.
-From then on, anyone who holds a channel key can spend every payment on that channel,
+From then on, anyone who holds a channel key or chain key can spend every payment it gives,
 and that includes a delegated scanner.
 What survives a CRQC is the privacy of announcements already published,
 for as long as the key source holds.
@@ -597,17 +699,23 @@ Funds need a separate migration before that point.
 
 ### Delegating a channel
 
-A channel can be delegated by handing over `(k_pairwise, spending_pk)`,
-which lets a watcher find that channel's memos, with their timing and count, and no others.
+A channel can be delegated by handing it over from a counter `j` (Section 6),
+which lets a watcher find that channel's memos from `j` on, with their timing and count,
+and no memo below `j` or on another channel.
 Before a CRQC it cannot spend them.
-Such a watcher can derive every payment secret on the channel,
-so Section 7 forbids disclosing any one-time key of that channel to it.
-A key source may give a broader delegation, as ERC-KKKK's tracking key does, and states which channels it covers.
+Such a watcher can derive the payment secret of every memo from `j` on,
+so Section 7 forbids disclosing to it any one-time key from that range.
+
+A delegation cannot be ended within the channel, since `c_j` gives every later memo on it.
+It ends when the channel does:
+when the sender stops sending on it, e.g., because the recipient's key source has moved it to a new channel.
+A key source may give a broader delegation, as ERC-KKKK's tracking key does,
+and states which channels it covers and how the delegation ends.
 
 ### One-time key, payment secret and channel key
 
 A leaked one-time key together with its `ss_i` yields the master spending key,
-and so does a leaked one-time key together with its channel key.
+and so does a leaked one-time key together with its channel key, or with any chain key at or below its counter.
 A leaked one-time key alone yields nothing.
 This follows from ERC-5564's additive derivation.
 Section 2, item 3 keeps a key source's own secrets from giving the channel key.
@@ -622,7 +730,7 @@ A sender that leaves more than `SCAN_LOOKAHEAD` counters unused, or runs that fa
 which Section 4, item 3 rules out.
 The recipient cannot detect either in time to warn the sender.
 Hence a sender that may have lost state establishes a new channel,
-and persists the counter before each memo.
+and persists the counter and its chain key before each memo.
 
 ### Lost keys
 

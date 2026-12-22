@@ -194,14 +194,14 @@ k_pairwise  = hybrid_combine("pq-stealth/pairwise/v1",
 ```
 
 A sender that may pay the recipient again keeps the channel as ERC-WWWW Section 4 specifies:
-`k_pairwise`, the recipient's `spending_pk`, and the next counter, 1.
+the recipient's `spending_pk`, the next counter, 1, and its chain key `c_1`, in place of `k_pairwise`.
 The opening is the payment at counter 0, so the channel's memos start at counter 1 (ERC-WWWW Section 3).
 A sender MUST NOT send a memo on the channel before the opening is in a finalized block,
 so that every memo follows its opening on-chain, even across a reorganisation.
 ERC-WWWW Section 4, item 3 then counts from the opening, at counter 0.
 A sender that keeps the channel SHOULD keep the opening's `epk || ct`, 1601 bytes, with it,
 so that it can deliver the opening again to a recipient who missed it (Rationale).
-They are public, and keeping them exposes nothing beyond the channel key the sender already holds.
+They are public, and without the recipient's keys they do not give the channel key.
 
 ### 6. Opening, scanner
 
@@ -480,6 +480,25 @@ until the recipient registers new keys:
 each sender that reads them then opens a new channel (Section 2, item 5),
 and the service follows only the memos sent before.
 ERC-WWWW states what it can do with a channel key (ERC-WWWW, Security Considerations).
+
+A recipient can delegate less by handing a service single channels from chosen counters (ERC-WWWW Section 6) and keeping the tracking key.
+The service then sees the memos on those channels from those counters on, and no opening, no other channel and no earlier memo.
+Such a delegation also ends when the recipient registers new keys,
+since each sender then stops sending on its channel.
+
+### Forward secrecy and the tracking key
+
+The tracking key and an opening give the opening's channel key (Section 6, item 5),
+so whoever holds the tracking key can walk every channel's chain from its start
+and find every memo on it, whatever the channel state has erased.
+The forward secrecy of ERC-WWWW's channel state therefore holds for state kept without the tracking key:
+a sender's channels, which no tracking key gives,
+channels handed over to a service or a new device,
+and backups of channel state alone.
+A device that holds the tracking key beside its channel state,
+as a scanner that matches openings does,
+gets no forward secrecy from the chain:
+whoever compromises it finds every memo on every channel.
 
 ### Channel flooding
 

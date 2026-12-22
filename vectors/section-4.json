@@ -226,8 +226,8 @@
         "k_pairwise": "6b0926bd189d47959999305bedb434d284ee715af660c91df50a80af0503eb36",
         "first_memo": {
           "counter": 1,
-          "stealthAddress": "df9b4d2c0228e5ae35e58fd09d61a30a993a5f13",
-          "metadata": "2c"
+          "stealthAddress": "186181172d9615304202ed8c4d76e82f64d4ebcc",
+          "metadata": "7e"
         },
         "honest": "match at counter 0, and the channel is opened at h = 0",
         "lie": "skip, and no channel is opened"
@@ -280,9 +280,9 @@
         },
         "memo_at_counter_1": {
           "schemeId": 5,
-          "stealthAddress": "df9b4d2c0228e5ae35e58fd09d61a30a993a5f13",
+          "stealthAddress": "186181172d9615304202ed8c4d76e82f64d4ebcc",
           "ephemeralPubKey": "",
-          "metadata": "2c"
+          "metadata": "7e"
         },
         "recipient_is": "V5-14's",
         "received_in_order": {
