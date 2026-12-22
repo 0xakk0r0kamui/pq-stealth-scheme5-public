@@ -61,12 +61,13 @@ ERC-WWWW Sections 1, 4, 5, 7 and 8: memos, their stealth keys and wire shape, an
 
 ## 4. Section3: the counter secret and the window (ERC-WWWW)
 
-ERC-WWWW Sections 3 and 5: the payment secret at each counter, and the scanner's window.
+ERC-WWWW Sections 3, 5 and 6: the hash chain and the payment secret at each counter, the scanner's window, and a channel handed over.
 
 | Id | Claim | Given | Expect | Wrong |
 |---|---|---|---|---|
-| V5-01 | `ss_i = SHA256("pq-stealth/pairwise-payment/v1" ‖ k_pairwise ‖ u128be(i))` | V5-12's key, counters 1, 2 and 2^64 | three payment secrets and view tags | an 8-byte counter, a little-endian one, or the separator appended: each a different secret, and the counter is never published to correct it |
+| V5-01 | `c_0 = k_pairwise`, `c_i = SHA256("pq-stealth/pairwise-chain/v1" ‖ c_(i−1) ‖ u128be(i))` and `ss_i = SHA256("pq-stealth/pairwise-payment/v1" ‖ c_i ‖ u128be(i))` | V5-12's key, counters 1, 2 and 3; a chain key held at counter 2^64 | three chain keys, payment secrets and view tags; `ss` at 2^64 and the next chain key | `ss_i` from `k_pairwise`, which keeps every earlier payment in the channel's state; `c_i` used as `ss_i`; an 8-byte counter, a little-endian one, or the separators appended: each a different secret, and the counter is never published to correct it |
 | V5-07 | the window: a memo is tried at every unmatched counter `c ≥ 1` with `h − SCAN_LOOKAHEAD < c ≤ h + SCAN_LOOKAHEAD` | V5-12's channel just opened, `h = 0`, `SCAN_LOOKAHEAD = 20`, memos sent at counters 21, 20, 1, 1, 21, 41, 2, 22 | skip, match 20, match 1, skip, match 21, match 41, skip, match 22 | trying only counters above `h`, which loses out-of-order memos; an unbounded window below `h`; or matching a replayed memo twice |
+| V5-07a | a channel handed over at counter `j` as `(j, c_j, spending_pk)` starts at `h = j − 1` with every counter below `j` matched | V5-12's channel handed over at 5: `c_5`, `SCAN_LOOKAHEAD = 20`, memos sent at counters 4, 5, 3, 7, 6, 1 | skip, match 5, skip, match 7, match 6, skip | opening it as a new channel with `c_5` read as `c_1`, which finds none of its memos; or handing over `k_pairwise`, which gives counters 1 to 4 as well |
 
 ## 5. Section4: the options entry and the channel option (ERC-KKKK)
 
@@ -109,6 +110,7 @@ ERC-BBBB Sections 3 to 7: the layout of a ciphertext in a blob, the 67-byte blob
 | What | Why a fixture cannot reach it |
 |---|---|
 | role separation (ERC-WWWW Section 6) | a requirement on the shape of state, not an input/output pair. The reference has separate sender and scanner types and role-tagged persistence, unit-tested |
+| erasing chain keys (ERC-WWWW Sections 4 to 6) | an assertion about what state no longer holds. The reference keeps one chain key per channel and role, and a unit test checks that neither record holds `k_pairwise` or any chain key or payment secret below its counter |
 | a counter whose offset fails | no findable counter makes `H(ss_i)` fail, so the sender's skip (ERC-WWWW Section 4) has no input to pin |
 | sender randomness and counter non-reuse | properties of a sequence of calls |
 | the master-recovery hazard | an assertion about what an implementation must not disclose |
