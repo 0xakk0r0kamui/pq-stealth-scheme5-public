@@ -9,12 +9,12 @@
 the schemeId 3 repository (ERC-8441), so a wallet that uses both schemes can build one copy of
 them. Exit 0 if every shared file matches, 1 if one differs or is missing, 2 on a usage error.
 
-**Files ahead of the schemeId 3 tree.** ERC-8441 moves to ML-KEM-1024 together with this
-ERC, and this tree made the move first. The manifest's `ahead_of_scheme3` list names the
-shared files that changed for it: the manifest records THIS tree's hash for each, so the
-default check still catches any edit to them, and `--against` reports each as ahead rather
-than as a failure until the schemeId 3 tree takes it unchanged. Once it has, `--update`
-records that tree's commit and empties the list.
+Files ahead of the schemeId 3 tree. The manifest's `ahead_of_scheme3` list names the shared
+files this tree changed for ML-KEM-1024: the manifest records THIS tree's hash for each, so
+the default check still catches any edit to them, and `--against` reports each as ahead
+rather than as a failure. The schemeId 3 tree moved to ML-KEM-1024 separately, with its own
+KEM files and tests, so `--against` fails on those until the two trees are brought together.
+`--update` then records that tree's commit and empties the list.
 """
 
 from __future__ import annotations

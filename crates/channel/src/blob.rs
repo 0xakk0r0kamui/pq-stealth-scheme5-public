@@ -20,8 +20,9 @@
 //! pruned or not served, it holds in [`UnresolvedOpenings`] and reports nothing for, until the
 //! ciphertext reaches it another way: delivered by anyone ([`admit_delivered`]), in a blob
 //! verified against the versioned hash ([`admit_verified_blob`]), or announced again in the
-//! calldata form ([`admit_calldata`]). Each returns the block the payment was first announced
-//! in, which the channel's memos are scanned from (§7).
+//! calldata form ([`admit_calldata`]). Each of these, and [`admit`] with the blob read, returns
+//! the block the payment was first announced in, the earliest among the copies held, which the
+//! channel's memos are scanned from (§7).
 //!
 //! A scanner with the blob option scans every calldata-form announcement with
 //! [`admit_calldata`] rather than [`scheme3::admit`], so that a payment it holds in the blob
@@ -306,11 +307,12 @@ pub enum BlobLookup<'a> {
 }
 
 /// Scan a blob-form announcement published in `block` (§6). With its blob read, the payment is
-/// matched as the calldata form's is ([`scheme3::admit`]); with no blob of its versioned hash
-/// in its block, it is a skip; with its blob unobtainable, it is held in `unresolved` and
-/// nothing is reported (§7).
+/// matched as the calldata form's is ([`scheme3::admit`]), and resolves every held copy of it
+/// (§7, item 1); with no blob of its versioned hash in its block, it is a skip; with its blob
+/// unobtainable, it is held in `unresolved` and nothing is reported (§7).
 ///
-/// Returns the payment as the channel's counter 0, once, as [`scheme3::admit`] does.
+/// Returns the payment once, as the channel's counter 0, with the block to scan the channel's
+/// memos from: the earliest of `block` and the blocks of the copies it resolved.
 pub fn admit(
     book: &mut ScannerChannels,
     unresolved: &mut UnresolvedOpenings,
@@ -318,9 +320,15 @@ pub fn admit(
     block: u64,
     announcement: &Announcement,
     lookup: BlobLookup<'_>,
-) -> Option<Match> {
+) -> Option<(u64, Match)> {
     match lookup {
-        BlobLookup::Read(blob) => scheme3::admit(book, scanner, &announcement.opening_in(blob)?),
+        BlobLookup::Read(blob) => {
+            let opening = announcement.opening_in(blob)?;
+            let m = scheme3::authenticate(scanner, &opening)?;
+            let first = unresolved.resolve_copies(block, &opening);
+            book.open(m.channel_key.as_deref()?, scanner.spending())
+                .then_some((first, m))
+        }
         BlobLookup::NotInBlock => None,
         BlobLookup::Unavailable => {
             unresolved.hold(block, announcement.clone());
@@ -415,10 +423,15 @@ pub struct UnresolvedOpenings {
 }
 
 impl UnresolvedOpenings {
-    /// Hold `announcement`, published in `block`. `false`, and nothing changed, if the same
-    /// announcement is already held: a replay keeps its first block.
+    /// Hold `announcement`, published in `block`. `false` if the same announcement is already
+    /// held: it is held once, from the earlier of the two blocks.
     pub fn hold(&mut self, block: u64, announcement: Announcement) -> bool {
-        if self.held.iter().any(|h| h.announcement == announcement) {
+        if let Some(h) = self
+            .held
+            .iter_mut()
+            .find(|h| h.announcement == announcement)
+        {
+            h.block = h.block.min(block);
             return false;
         }
         self.held.push(Unresolved {

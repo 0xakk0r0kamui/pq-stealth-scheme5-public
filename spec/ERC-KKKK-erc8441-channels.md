@@ -84,16 +84,18 @@ ERC-BBBB defines BLOB, and states items 1 to 4 and 7 in the same words.
 4. A recipient MUST set a bit only if its scanner meets the specification the bit names.
 5. A sender MUST NOT send ERC-WWWW memos on a channel opened by a payment to a recipient
    unless the recipient's entry sets CHANNEL,
-   and the recipient's `schemeId` 3 meta-address is still the one the opening paid.
+   and the recipient has registered no `schemeId` 3 meta-address since the opening, the same one included.
    A sender that does not find CHANNEL pays under ERC-8441 alone,
-   and one that finds a new meta-address pays it with a new opening.
-6. A recipient who clears CHANNEL, clears the entry, or registers new `schemeId` 3 keys
-   SHOULD keep scanning its open channels for memos sent before the sender read the change.
+   and one that finds a later registration pays with a new opening.
+6. A recipient who clears CHANNEL, clears the entry, or registers `schemeId` 3 keys again
+   SHOULD keep scanning its open channels for memos sent before the sender saw the change,
+   some of which may be included after it.
 7. An ERC-6538 entry is usually authorized by a secp256k1 key, as the registering account or through a signature,
    and a quantum computer can forge either.
    Once a sender considers such forgery possible, it MUST NOT use an option
-   unless the current entry sets it and an entry the sender read before that point also set it,
-   or the sender can authenticate the change by other means.
+   unless every value the entry has held since before that point sets it,
+   as the registry's `StealthMetaAddressSet` events for the entry show,
+   or the sender can authenticate the changes by other means.
    A forged entry can then only turn options off (Security Considerations).
 
 The entry carries no key: the keys are the recipient's ERC-8441 keys, registered under `schemeId` 3 (Section 3).
@@ -226,7 +228,7 @@ Otherwise a corrupted tracking key fails silently, and matches nothing.
 A scanner whose recipient sets CHANNEL, on a match, also computes `k_pairwise` as in Section 5
 and adds the channel, with `spending_pk`, to the channels it scans for ERC-WWWW memos (ERC-WWWW Sections 5 and 6).
 It reports the payment once, as ERC-8441 requires.
-An opening for a channel it already holds is a replay:
+An opening for a channel it already holds, live or retired, is a replay:
 the scanner MUST NOT report the payment again, and MUST NOT reset the channel (ERC-WWWW Section 6).
 An opening for a channel it does not hold opens it, whether it is the first delivery of that opening or a later one.
 A scanner that opens a channel later than the opening's block,
@@ -249,7 +251,7 @@ The channel option meets ERC-WWWW Section 2 as follows:
    so neither gives the other.
    Disclosing one payment's `ss_3`, e.g., to show an auditor that payment, does not disclose the channel.
    A fresh `esk` and fresh encapsulation randomness give a fresh key, and the same `epk || ct` gives the same key.
-4. **Consent.** The CHANNEL bit, with the meta-address the opening paid still registered (Section 2).
+4. **Consent.** The CHANNEL bit, with no `schemeId` 3 registration since the opening (Section 2).
 5. **Recovery.** The scanner needs only its tracking key, its meta-address and the opening's `epk || ct`,
    from the announcement or delivered again.
    The earliest a memo on the channel can be published is the opening's block.
@@ -261,8 +263,8 @@ The channel option meets ERC-WWWW Section 2 as follows:
 | `schemeId` 5 entry empty, or not one byte | no option taken: no memo (Section 2) |
 | `schemeId` 5 entry with bits other than 0 and 1 set | those bits ignored (Section 2) |
 | one-byte entry to register with neither bit 0 nor bit 1 set | error, at registration |
-| CHANNEL set by an entry change the sender read after forgery became possible | CHANNEL not used: no memo (Section 2) |
-| meta-address changed since the opening | no memo on that channel; the next payment is a new opening (Section 2) |
+| CHANNEL not set by every value of the entry since forgery became possible | CHANNEL not used: no memo (Section 2) |
+| `schemeId` 3 meta-address registered since the opening, the same one included | no memo on that channel; the next payment is a new opening (Section 2) |
 | opening not yet in a finalized block | no memo yet (Section 5) |
 | opening matched, CHANNEL not set by the recipient | the payment alone; no channel, no memo |
 | opening for a channel already held | the channel unchanged, the payment not reported again (Section 6) |
@@ -341,11 +343,13 @@ and treats a delivery for a channel the scanner already holds as a replay.
 
 A channel keeps paying the `spending_pk` its opening paid,
 and whoever held the tracking key at the opening can derive the channel key.
-Hence a recipient who registers new `schemeId` 3 keys ends its channels:
-each sender that reads the new keys stops sending memos on its channel,
+Hence a recipient who registers `schemeId` 3 keys again ends its channels:
+each sender that sees the registration stops sending memos on its channel,
 and its next payment opens a new one (Section 2, item 5).
 Rotating keys, e.g., after a key leaked or to end a delegation, then moves later memos to the new keys too.
-The recipient keeps scanning the old channels for memos sent before each sender read the change (Section 2, item 6).
+A registration of the same keys counts as well,
+so that changing keys and changing them back cannot revive channels the recipient may have stopped scanning.
+The recipient keeps scanning the old channels for memos sent before each sender saw the change (Section 2, item 6).
 
 ### Cost
 
@@ -476,14 +480,14 @@ which may say something about its wallet, and nothing about who pays it.
 A scanning service given the tracking key matches every `schemeId` 3 payment,
 so it derives every channel key and sees every memo to the recipient on those channels, with its timing and count.
 That includes every later memo on channels opened while it held the key,
-until the recipient registers new keys:
-each sender that reads them then opens a new channel (Section 2, item 5),
+until the recipient registers its keys again:
+each sender that sees the registration then opens a new channel (Section 2, item 5),
 and the service follows only the memos sent before.
 ERC-WWWW states what it can do with a channel key (ERC-WWWW, Security Considerations).
 
 A recipient can delegate less by handing a service single channels from chosen counters (ERC-WWWW Section 6) and keeping the tracking key.
 The service then sees the memos on those channels from those counters on, and no opening, no other channel and no earlier memo.
-Such a delegation also ends when the recipient registers new keys,
+Such a delegation also ends when the recipient registers its keys again,
 since each sender then stops sending on its channel.
 
 ### Forward secrecy and the tracking key
@@ -525,7 +529,8 @@ An adversary who can forge the authorization of a recipient's entry, usually a s
 An entry that clears CHANNEL makes senders pay with no channel, which costs more and loses nothing.
 An entry that sets CHANNEL makes senders send memos the recipient does not scan,
 and the recipient finds them only if it later takes the option and scans the channel from its opening (ERC-WWWW Section 6).
-Section 2, item 7 has a sender ignore bits set after forgery became possible,
+Section 2, item 7 has a sender use a bit only if every value of the entry since forgery became possible sets it.
+A forged entry that sets a bit the recipient cleared in that time is one such value that does not,
 so a forged entry can at most have the effect of clearing bits.
 ERC-8441's meta-address under `schemeId` 3 can be replaced in the same way, which is outside this ERC.
 

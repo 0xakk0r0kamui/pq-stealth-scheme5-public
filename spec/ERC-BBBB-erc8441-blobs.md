@@ -97,8 +97,9 @@ ERC-KKKK defines CHANNEL, and states items 1 to 4 and 7 in the same words.
 7. An ERC-6538 entry is usually authorized by a secp256k1 key, as the registering account or through a signature,
    and a quantum computer can forge either.
    Once a sender considers such forgery possible, it MUST NOT use an option
-   unless the current entry sets it and an entry the sender read before that point also set it,
-   or the sender can authenticate the change by other means.
+   unless every value the entry has held since before that point sets it,
+   as the registry's `StealthMetaAddressSet` events for the entry show,
+   or the sender can authenticate the changes by other means.
    A forged entry can then only turn options off (Security Considerations).
 
 The entry carries no key: the keys are the recipient's ERC-8441 keys, registered under `schemeId` 3.
@@ -176,7 +177,8 @@ then ERC-8441's match, with epk || ct in place of ephemeralPubKey
    or that the scanner obtained elsewhere and checked against `versioned_hash`,
    the announcement is decided exactly as the calldata form with the same `epk || ct` would be,
    under ERC-8441 and every other option the recipient takes:
-   a match is reported, and anything else is a skip.
+   a match resolves every held announcement of the same payment as in Section 7, item 1, and is reported,
+   and anything else is a skip.
 2. **No such blob.** If the scanner has block `B`'s blobs and none has `versioned_hash`, the announcement is a skip.
 3. **The blob cannot be obtained**, because it was pruned or is not served:
    the announcement is unresolved (Section 7).
@@ -186,7 +188,8 @@ then ERC-8441's match, with epk || ct in place of ephemeralPubKey
 The view tag is a function of `ss_3`, which needs `ct`,
 so a scanner reads the ciphertext of every blob-form announcement it scans before it can decide any of them.
 
-A recipient SHOULD keep, with each payment it matched in the blob form, that payment's `ct` or its `ss_3`.
+A recipient SHOULD keep, with each payment it matched in the blob form, that payment's `ct`,
+or its `ss_3` if the payment opened no channel: `ss_3` gives the payment but not, under ERC-KKKK, its channel key.
 Once the blob is pruned, the recipient's keys and the chain no longer recompute them (Security Considerations).
 
 ### 7. Unresolved announcements and recovery
@@ -194,7 +197,7 @@ Once the blob is pruned, the recipient's keys and the chain no longer recompute 
 A scanner holds each unresolved announcement, with the block it was published in.
 A held announcement may be a payment to the recipient or to anyone else:
 the scanner reports nothing for it until it is resolved.
-An announcement held already, published again, is held once, from its first block.
+An announcement held already, seen again, is held once, from the earlier of its blocks.
 
 A held announcement is resolved by any of the following:
 
@@ -222,11 +225,13 @@ The scanner does not need to trust whoever delivers the data:
 and a blob authenticates against the versioned hash its block committed to.
 A new payment does not resolve an old one: the old payment's stealth key needs the old payment secret.
 
-A payment matched on resolution was first announced in block `B`,
-the earliest block of the held announcements it resolved, whichever item resolved them.
+A payment that resolves held announcements, by any item above or by a blob read under Section 6, item 1,
+was first announced in block `B`, the earliest block among them and the announcement that matched.
 Under ERC-KKKK, for example, it opens its channel then,
 and the scanner scans the channel's memos published since block `B` (ERC-KKKK Section 6),
-not since the block of a calldata form announced later.
+not since the block of a copy announced later.
+A scanner that persists its state SHOULD persist its held announcements,
+and each such block `B` until it has scanned the channel's memos from there.
 A scanner MAY stop holding an unresolved announcement.
 It can then no longer resolve it from delivered `epk || ct`:
 only the calldata form of the same payment (item 2), or scanning the announcement again, recovers the payment.
@@ -241,7 +246,7 @@ and may otherwise miss the memos sent in between.
 | `schemeId` 5 entry empty, or not one byte | no option taken: calldata form (Section 2) |
 | `schemeId` 5 entry with bits other than 0 and 1 set | those bits ignored (Section 2) |
 | one-byte entry to register with neither bit 0 nor bit 1 set | error, at registration |
-| BLOB set by an entry change the sender read after forgery became possible | BLOB not used: calldata form (Section 2) |
+| BLOB not set by every value of the entry since forgery became possible | BLOB not used: calldata form (Section 2) |
 | `schemeId` 3 with an `ephemeralPubKey` of neither 1601 nor 67 bytes | skip, as ERC-8441 |
 | blob form with empty `metadata` | skip |
 | blob form whose `epk` is not a valid compressed point | skip |
@@ -308,7 +313,8 @@ It would also let an adversary that solves discrete logarithms compute every rec
 and cut each payment's candidate recipients to about 1 in 256 from the log alone,
 where ERC-8441's tag, a function of `ss_3`, tells such an adversary nothing.
 It would also make the blob form a different payment from its calldata form.
-So a scanner reads every blob-form ciphertext, which is the bandwidth the calldata form already costs it.
+So a scanner reads every blob-form ciphertext, as it reads every calldata-form one,
+and fetches the blob that holds it: up to 128 KiB for a ciphertext alone in its blob.
 
 ### Why field elements, byte 0 zero, and a two-byte index
 
@@ -464,7 +470,7 @@ For a payment in the blob form they do so only while the blob is retrievable:
 after that, `ss_3`, and with it the stealth key, need `ct` from someone who kept it.
 A recipient that restores from its seed alone, after the window, finds its blob-form payments unresolved (Section 7),
 and spends them only once the sender, an archive or its own backup supplies the ciphertext.
-Hence Section 6 asks a recipient to keep each matched payment's `ct` or `ss_3`,
+Hence Section 6 asks a recipient to keep each matched payment's `ct`, or the `ss_3` of a payment that opened no channel,
 and the BLOB option is the recipient's decision.
 
 ### A recipient offline past the window
@@ -509,7 +515,8 @@ An adversary who can forge the authorization of a recipient's entry, usually a s
 An entry that clears BLOB makes senders pay in the calldata form, which costs more and loses nothing.
 An entry that sets BLOB makes senders pay in a form the recipient's scanner skips,
 and each such payment is lost once its blob is pruned, unless its ciphertext is delivered again.
-Section 2, item 7 has a sender ignore bits set after forgery became possible,
+Section 2, item 7 has a sender use a bit only if every value of the entry since forgery became possible sets it.
+A forged entry that sets a bit the recipient cleared in that time is one such value that does not,
 so a forged entry can at most have the effect of clearing bits.
 ERC-8441's meta-address under `schemeId` 3 can be replaced in the same way, which is outside this ERC.
 
