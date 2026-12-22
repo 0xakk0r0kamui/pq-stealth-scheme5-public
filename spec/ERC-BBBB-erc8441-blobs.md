@@ -83,7 +83,8 @@ bit 1, 0x02   BLOB      reads schemeId 3 payments in the blob form (this ERC, Se
 
 ERC-KKKK defines CHANNEL, and states items 1 to 4 and 7 in the same words.
 
-1. A registrant MUST set at least one of bits 0 and 1, and MUST set every other bit to zero.
+1. A registrant MUST set at least one of bits 0 and 1 of a one-byte entry, and every other bit to zero.
+   It takes no option by registering the empty entry.
 2. A reader reads a one-byte entry bit by bit, and MUST ignore every bit other than 0 and 1.
 3. An entry of any other length, the empty entry included, takes no option.
    A reader MUST NOT read part of a longer entry.
@@ -202,16 +203,18 @@ A held announcement is resolved by any of the following:
    The scanner tries them against each held announcement with the same `epk`:
    with `ct` in place, the held announcement is a calldata form, and ERC-8441's match decides it.
    On a match the announcement is resolved, and the payment is reported as for the calldata form.
+   Every other held announcement of the same payment, i.e., with the same `epk`, `stealthAddress` and view tag, whatever blob it names, is resolved with it.
    Data that does not match MUST NOT resolve anything, and every held announcement stays held.
 2. **The calldata form of the same payment.**
    A `schemeId` 3 announcement with the same `stealthAddress`, `epk || ct` and view tag,
    which the sender MAY publish again.
-   It is matched as ERC-8441 specifies,
-   and its `epk || ct` is also tried as in item 1.
+   Its `epk || ct` is tried as in item 1,
+   and if it resolves nothing, the announcement is matched as ERC-8441 specifies.
    The scanner MUST report the payment once, whichever form arrives first.
 3. **A checked blob.**
    A blob obtained from any source, such as an archive, and checked against `versioned_hash` as EIP-4844 specifies.
-   A checked blob decides every held announcement that names it, as Section 6, item 1 does.
+   A checked blob decides every held announcement that names it, as Section 6, item 1 does,
+   and a match resolves the other held announcements of the same payment as in item 1.
    A blob that fails the check decides nothing.
 
 The scanner does not need to trust whoever delivers the data:
@@ -219,12 +222,17 @@ The scanner does not need to trust whoever delivers the data:
 and a blob authenticates against the versioned hash its block committed to.
 A new payment does not resolve an old one: the old payment's stealth key needs the old payment secret.
 
-A payment matched on resolution was published in block `B`.
+A payment matched on resolution was first announced in block `B`,
+the earliest block of the held announcements it resolved, whichever item resolved them.
 Under ERC-KKKK, for example, it opens its channel then,
-and the scanner scans the channel's memos published since block `B` (ERC-KKKK Section 6).
+and the scanner scans the channel's memos published since block `B` (ERC-KKKK Section 6),
+not since the block of a calldata form announced later.
 A scanner MAY stop holding an unresolved announcement.
 It can then no longer resolve it from delivered `epk || ct`:
 only the calldata form of the same payment (item 2), or scanning the announcement again, recovers the payment.
+The calldata form then gives only its own block,
+so such a scanner scans the channel's memos from the blob form's block if it still has it,
+and may otherwise miss the memos sent in between.
 
 ### 8. Errors and skips
 
@@ -232,7 +240,7 @@ only the calldata form of the same payment (item 2), or scanning the announcemen
 |---|---|
 | `schemeId` 5 entry empty, or not one byte | no option taken: calldata form (Section 2) |
 | `schemeId` 5 entry with bits other than 0 and 1 set | those bits ignored (Section 2) |
-| entry to register with neither bit 0 nor bit 1 set | error, at registration |
+| one-byte entry to register with neither bit 0 nor bit 1 set | error, at registration |
 | BLOB set by an entry change the sender read after forgery became possible | BLOB not used: calldata form (Section 2) |
 | `schemeId` 3 with an `ephemeralPubKey` of neither 1601 nor 67 bytes | skip, as ERC-8441 |
 | blob form with empty `metadata` | skip |
@@ -422,7 +430,7 @@ and, where a mistake is likely, the wrong output it distinguishes.
 | VB-02 | the 67-byte blob form, and that its payment, address and view tag are the calldata form's |
 | VB-03 | which form a `schemeId` 3 announcement is, by length, version and index, and that the blob form is `schemeId` 3's alone |
 | VB-04 | the scanner reads `ct` at the index and matches as ERC-8441 does; no blob in the block is a skip; an unobtainable blob is held |
-| VB-05 | recovery: delivered `epk \|\| ct`, the calldata form announced again, and an archived blob each resolve a held announcement once; wrong data leaves it held |
+| VB-05 | recovery: delivered `epk \|\| ct`, the calldata form announced again, and an archived blob each resolve a held announcement once, scanned from its block; wrong data leaves it held |
 
 The rows use one ERC-8441 payment, V5-14 of ERC-KKKK's vectors, and VB-04 gives its recipient's keys.
 The recipient's ML-KEM-1024 key is that of a decapsulation case in NIST's Automated Cryptographic Validation Protocol (ACVP) test data for FIPS 203.
@@ -430,7 +438,8 @@ ACVP gives that key only in expanded form,
 so VB-04 also gives `ss_pq` for an implementation that holds keys as `(d, z)` seeds.
 The recipient also takes ERC-KKKK's channel option,
 so VB-02, VB-04 and VB-05 also give the channel key, VB-04 and VB-05 the first memo on the channel,
-and VB-05 checks that a payment resolved late opens its channel then, scanned from the payment's block.
+and VB-05 checks that a payment resolved late opens its channel then, scanned from the block the payment was first announced in,
+also when the calldata form resolves it.
 A scanner without that option checks the rest of each row.
 
 The versioned hash is a placeholder.

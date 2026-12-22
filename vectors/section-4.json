@@ -57,7 +57,7 @@
       }
     },
     "V5-10": {
-      "claim": "the channel option's recipient keys are ERC-8441's, and key generation is deterministic in the seed -- the same 128 bytes produce the same three outputs",
+      "claim": "the channel option's recipient keys are ERC-8441's, and key generation is deterministic in the seed: the same 128 bytes produce the same three outputs",
       "given": {
         "keygen_seed": "51515151515151515151515151515151515151515151515151515151515151515353535353535353535353535353535353535353535353535353535353535353cd659c44257ffb2ed8a6e6b6870913318190cdce705cb1ed4de7ca4464a566bdc00782a62ba4cccdc05a9e1ee8e17e5f9bffd9cb6d798d500cc8e9f14dbb8877",
         "kem_seed_source": "ML-KEM (d, z) of ACVP keygen tcId 52, so the ek below is NIST's value and not this generator's"
@@ -80,7 +80,7 @@
     "V5-11": {
       "claim": "the channel-key domain separator is the FIRST input, neither appended nor length-prefixed",
       "provisional": true,
-      "provisional_because": "NO OUTSIDE implementation has adopted it. This document's own implementation produces these bytes and an independent blinded re-derivation from the prose alone agreed on them, and neither is an outside party -- the constant is still a proposal",
+      "provisional_because": "no implementation outside this repository has adopted it: this repository's implementation and an independent re-derivation from the specification alone agree on these bytes, so the constant is a proposal",
       "given": {
         "domain_separator": "pq-stealth/pairwise/v1",
         "ikm": "ddb803ee8ebf261853b90befc7369982c2cb1b35c1b13d46eb21a1fdb8f816bc007aecd6b1c6562157983764f89c0db5dfebcef26002d9f7f2209c1c3de912ca02466d7fcae563e5cb09a0d1870bb580344804617879a14949cf22285f1bae3f270d6e5c4bbd727969eb1eeb7d4dddf7b6de3c73b0ee83a22858d2209794f845a2133d27529286e6be0d1296dc80390643813669c202f29ff1a206e79333998aa780d82338402d3011f282b4490a4087f6359cb04f30e5fb4e799d159e52413310b2e5457ed4d1495b731ba47e68aca2bb77e92b01b9f0fee0d73cef274d0a85e986a434757749c87454497334fdc3cf964afff57c98d9b306a03ed7b91c3e6946aea733bd83383d51f2515c97f5034758fd2049670d85a263afb02b02e311b5fb9f69e0aadc73cddc70262307a76f5881c593fcbcf06d8f62fc67c2e1c40ef05964c56c233ab681459df7617468da51725ba0c7b7a8c566034a71bd35fe9554188ab3bf38d26e99c5eaf4b2d925c99a32ec9bec36ec6dcd75a3675b2b719df775c9f02c4bbe832d129eb2a28ff9bb0641e401f6269a678278e08422d1d8d432d86a1d77b73b4e463fab727f76ba35774206956960cffaefe668cff364de2e7bf6aec32fc94736d18e49421cdc0dc095a505572fccdf3d22035ea9619f52be44c5af90a478e9a44f90d002932124f2f5de231e9a6ec47193f2f6a83ba55231e542462d12228f8579b2c94b5084d079200780f26a879909bfbd4a57eb100daba95c4d7ea849f9a3fc7e5e95a28221e8f493b55b3b60f18618f2ed9ebc0b7285a05089415c47937aa0209c36c1df6ca11bafba4203334b37f25219afeb2b25f832de6b8b869ec7d7399bee0ea4a3c3b4989ff68595110eb62643b1a592d2549c7f105b588e98fe5180a3ea61c29c67ab0b915793be5367d8b566a818bd88e99fc44bae5ca25ed2de7a41af9207d682b357280497cfafbe0426ea4cce14b099c8464ad7a6950c24412e3de6be79330aa719eb744cb86fd22d7874c372ef88ac85a7a2e2a32e259167a45f14ce6b742afa263654d4affa86de21e0c04b90b0042dcafcf9f5a7cac897caa792377e9d71285665df11d291ac22a2f5c04e5ecd161725d94f4ac5e19ed6704bdb86650173379a463fab84b37bea8769bc3685e8308b16fe3b3a647c93b0bd48fd730a4ca49e2d5bbf7e0d85d51c467fd2277410f21b3056f8ba4b36b068888f7c50d234a7f9349c1be036993ad3ab010b735ff29aafb32c5ea57864823a885ac43d1e411c4a5675f9f2f2a199823caca64858f93dd8e57c022c4b00de1ea71e26333730bd6d7c8073f8e050eb68cf8d30021bc6abfe35449a9208757c8854731358596ec97b19a4f513dbdf5b31b82c5c5959622a8c88d560fb1487c1f943ce5a23a114e3954a24be9089ca2ac4c3a661db6e7c4553b86a06fb8a8e98ba80e4ae633ef6e562e0c8eab0b5052b06c164c3af2153790b4d99540ede48c17d6ad6aa03d748c135e58a0cbe03572ad32af0adf909923295618c9ac832937f7f8b7bc4b961caae8780a675959fc106137880876dee1e0a5c6afcff2741b113f2364a381cfcfefc5715b3d1d7d0f406e5d458d8993bcd2f7acebc95145eaf2794487091297f81a85936e806445dcb8846fd7355702deb41a609bc1ecc393f96a70f52d13bfee8724aa834da42942eb6a27319dbb4f12a98f17bd98feae836fc6aa4e0d3e1a03819c252b5c424d6ce4a36ec6f1a7d5c49013622ca91058c56e8d43841ed9c79eea22d225a12c244cb0a596c93ae116572ac79916f6ce63f9392f9c8f82881aa7be3c7850ccb058bd2e075a171770a07a2c6d4e69ecb7b87c7b1665fdd8b5db29029e696c2d63f410f9678ff253b8f18b8a1337855b9ecbbb2e0151ffbeb4fe0a8a49e7ac372b1e53e98d78ade3990fb7622794969c0d3db3f1ca13319073b63c7055863ae9c1df42085ffc4ad93b84a5053b2aee4050b407bb378bf94d89b952b99dc3dd1cc92ff452318b2fca21818eaa848af012542e06a451428606bab27c54590e3cf52e4f2fd660eb449d66910bc983666140200a0a90ce27fcd2ed05bf36a89aee08dcb10a272e675ee20fee5fe411ef36617d79694f3fcee2b6915d0de110132cc1699763edf9a3f288a7d5021105e89c2750a63d7e55d1a7e40d2c4ae6a0b6e56fa8cd632f698e04961b262f6399cd4f0c511bd38f741fffa16732f7153b3a43b19a0a9b03fe8fbe028ab0c08b68658a83ef0e97185cad001d9d3937518b920720abdc217229f974468069889dfec65232782dd0c1626312aebc6fc6dbffc3dba6b56a2c91f38a948671750f36787df81031428f3a3532ff4f1cac70f7292bfad06d1037f800ee8839b56ebba917a22e9001f83753849743b9400284a1e7847a144706f67597d06fbca0f416841b8c2ceb19ff5928dd1b1ae9ddc6ec0fbbe5c113d612a9dc121b48185aa5e40411833426b41b75ea73114a625f7d8687059849e864cb7c07e97eb39d449823dca6cc0ec3e4f734ab7401dec2553623a3065d7c0d8211ea250aa709a4c4f574d5b04c4ed66ccd8b32b09eb17d85004aa9634e1925566bb051d83a5d7a03d71244dae4052e2d06af4c1b4b1360b17c6333bdaa9a0f198fa275c7003892e197ae5b55360c4267ff317c1792bfc910f7ef4632458b5d30c78df02c312fc35ef4257da36877c83c3a2babf52bc120f6c4a962b2902932d9e152457711bee4c700678059384353ea21463ba032a8b2491823a9591a4f3187e3ca6a9300ac7d350107854066c1b580cbbc5ef006de33057e39cae6148c99ab6588fc42b3a0c0d75e26325b72246f005d816ceee30c088292b062193c1b0ac5ae1b63de53467192dca6c34276b730862b3114495f7b74ba6916275a18461d45e56b35e4bd5253ea24e02640374947b08f6c9b7562ae141c8716bb0c4f00955e44023dbc73f98af25b34e821a04e5754070c26a0b3756cda20c5d3267e0686980208eb0507e32722b6cf064eab932b9f593134500b221484baa282dd2112ac63758d2890f040b20b64803541e5715afaf9a110b516b27eba904a024baf827e8d263d92a86b8e06dda242f17b93c10fa083a1c3e427b03424006c31a093783c8cd3875fe689c2a1cbf825a0ad4a20b45683bbf03537d49aa6004ce12c014799159e00534e980a3a4d2082090b4a0e878780a1ba1e673c9b2a89c9a7c9ee692ce8434b7cc4e4d4438d3722922a35664b812ed1ac027ea80c4d87534d14ff6cbb3419b3103453be6989e2796465a3922efe8a5a6741aef256c65a9129ce719c1f6c036737603d82945bcbb2ad2caa3a436132382b4528c60e838f215b265e3c13e67961527bfa382aceaf2112a9040dfc406fbabced2b14aa5302757e26cd1a336294a4423ac601c78c039236d58d3abf9871719c89282a2ac0e98cdc9c169c1e48b872bc2525c12f8110731493e969c706a9626bbf153b58aa57e02ba81653d8cb7c53a7327471343e963c115d78c7434cf22741b31e43295056fff996458ca3b8b00ad4b2b2f5ea02d0a3c1f77ba6fa4bb28ce0b3a6f6665ed10980df05ac953c7dc708003073dc6f49e27b15234548e78641a80379928372a09e107d8478c5b1a3f21c96a56658836656eb893793972cebd68642711bd5fa6647c7b122806959b967aef929d5ff5945eba3ed1497060360c4e4b764947079d0a4faaa19a223932d7824d5e8b0e5285c364769626f042be38a8448a8342879e1a211b178769301a6882981e459cab239b924832bb69cb1c1cd95242630f5fc079c9661ef3a329d413ac456499cb14219262171f8c873fa089673b9b92256de11714cd47902d69bf9deca6a03b64c7a2621c355be7383e510b5bdb3723ed0b706c5234dc400b8cd8c08519680359a7fa669453d23b2b8c44ba049dd5b60ae4c8794c190e95d427d44c6362f74fab5662ffda5e3c9b2d7e5b7d17822c6d720a0dea06bc541aa95bad36986373f2584b158c9dc900904a89737c2a029c86acb563325088aef9346de4b7cd467b6ecac31c4bae9a9cbce96756fd8106b648709f5acb3f7a4130e69271c432f6234aa3e08360232f36472df3a2161b04c152e4c23e853b45dc51a976841ec1b3ebc9ae5617028d015753342c9013270a85b301d83306b6c52e772c331b62206a88d98b246696a89476b2ebf2cf4f22bd7ec861cb09614f5a35a59bc8cdf833f39c73f2a346606065ba10628dd91a16ccb3e48973d9a38ae5e5309678372528c8e7500988f9bb43834d7a5415a7030b9fca8075db48926179e2664853d595298b52b7f4426fac4ef76045ef82a99599b07aeb22ecdb803da220c1e274987617a66365bb851e02810d23679f775cce26a18e9d8434e8755994040728a6559c259973831972b059f2f56dee56852e7700e56417ac905fc512c3dee2161e6bb979288d9719af3ebcca6e385f5d464b8e390f73fc5db1810a22bb5d0c42c446157c18c5ceaa63357f8024b18c3540e978125b4e3d1a9ab9223fa437887844b62361a55f3884cdf334ae13c8fbac4e0b67105ce8982fd90c4718d818083e8711907c7eac3ac8f096a93cd49ef97d26"
@@ -97,7 +97,7 @@
     "V5-12": {
       "claim": "IKM is exactly ss_ec || ss_pq || epk || ct || viewing_pk_ec || ek, with ss_ec the x-coordinate alone",
       "provisional": true,
-      "provisional_because": "NO OUTSIDE implementation has adopted it. This document's own implementation produces these bytes and an independent blinded re-derivation from the prose alone agreed on them, and neither is an outside party -- the constant is still a proposal",
+      "provisional_because": "no implementation outside this repository has adopted it: this repository's implementation and an independent re-derivation from the specification alone agree on these bytes, so the constant is a proposal",
       "given": {
         "parts": {
           "ss_ec": "ddb803ee8ebf261853b90befc7369982c2cb1b35c1b13d46eb21a1fdb8f816bc",
@@ -169,7 +169,7 @@
         "assertion": "different"
       },
       "wrong": {
-        "note": "the same key -- the flipped point has the same x-coordinate, so without epk in the IKM this is a replay with a different-looking opening"
+        "note": "the same key: the flipped point has the same x-coordinate, so without epk in the IKM this is a replay with a different-looking opening"
       }
     },
     "V5-13": {
@@ -237,7 +237,7 @@
       }
     },
     "V5-15": {
-      "claim": "a view-tag mismatch is a skip that opens nothing -- and decapsulation does not fail",
+      "claim": "a view-tag mismatch is a skip that opens nothing, and decapsulation does not fail",
       "given": {
         "acvp_decapsulation_tcId": 97,
         "acvp_reason": "modified ciphertext",
@@ -266,7 +266,7 @@
         "outcome_with_derived_view_tag": "match at counter 0, and the channel is opened"
       },
       "wrong": {
-        "note": "opening a channel because decapsulation succeeded. It always does -- ML-KEM rejects implicitly, which is what this NIST case shows -- so such a scanner keeps one channel for every schemeId 3 payment anyone publishes. Raising on the mismatch is the other error: announce() is permissionless, so an error path there is a scanner denial of service (ERC-KKKK Section 7)"
+        "note": "opening a channel because decapsulation succeeded. It always does, since ML-KEM rejects implicitly, as this NIST case shows, so such a scanner keeps one channel for every schemeId 3 payment anyone publishes. Raising on the mismatch is the other error: announce() is permissionless, so an error path there is a scanner denial of service (ERC-KKKK Section 7)"
       }
     },
     "V5-16": {
