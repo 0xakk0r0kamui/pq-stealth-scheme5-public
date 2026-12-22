@@ -343,7 +343,7 @@ pub fn admit_delivered(
     epk_ct: &[u8],
 ) -> Option<(u64, Match)> {
     let (held, m) = unresolved.deliver(epk_ct, |op| scheme3::authenticate(scanner, op))?;
-    book.open(&m.channel_key, scanner.spending())
+    book.open(m.channel_key.as_deref()?, scanner.spending())
         .then_some((held.block, m))
 }
 
@@ -364,7 +364,7 @@ pub fn admit_calldata(
     let (_, epk_ct, _) = opening.to_bytes();
     if let Some((held, m)) = unresolved.deliver(&epk_ct, |op| scheme3::authenticate(scanner, op)) {
         return book
-            .open(&m.channel_key, scanner.spending())
+            .open(m.channel_key.as_deref()?, scanner.spending())
             .then_some((held.block.min(block), m));
     }
     scheme3::admit(book, scanner, opening).map(|m| (block, m))
@@ -388,7 +388,7 @@ pub fn admit_verified_blob(
         })
         .into_iter()
         .filter_map(|(held, m)| {
-            book.open(&m.channel_key, scanner.spending())
+            book.open(m.channel_key.as_deref()?, scanner.spending())
                 .then_some((held.block, m))
         })
         .collect()

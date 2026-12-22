@@ -30,7 +30,7 @@ const SECTION_1_CASES: &[&str] = &["V1-01", "V1-02", "V1-03", "V1-04", "V1-05", 
 // ERC-WWWW's memos.
 const SECTION_2_CASES: &[&str] = &["V5-02", "V5-03", "V5-04", "V5-05", "V5-06", "V5-08"];
 // ERC-WWWW's payment secret and window.
-const SECTION_3_CASES: &[&str] = &["V5-01", "V5-07"];
+const SECTION_3_CASES: &[&str] = &["V5-01", "V5-07", "V5-07a"];
 // ERC-KKKK's options entry and channel option.
 const SECTION_4_CASES: &[&str] = &[
     "V5-09", "V5-10", "V5-11", "V5-12", "V5-12a", "V5-12b", "V5-12c", "V5-13", "V5-14", "V5-15",
@@ -180,6 +180,13 @@ fn v5_12_parts() -> &'static Value {
     obj(obj(row(section_4(), "V5-12"), "given"), "parts")
 }
 
+/// The channel key a matched opening carries.
+fn opening_key(m: &Match) -> &Bytes32 {
+    m.channel_key
+        .as_deref()
+        .expect("an opening carries its channel key")
+}
+
 fn channel_key_of(parts: &Value) -> Zeroizing<Bytes32> {
     scheme3::channel_key(
         &b32(parts, "ss_ec"),
@@ -261,7 +268,7 @@ impl ExpandedRecipient {
 
     fn admit(&self, book: &mut ScannerChannels, op: &Opening) -> Option<Match> {
         let m = self.matches(op)?;
-        book.open(&m.channel_key, self.spending).then_some(m)
+        book.open(opening_key(&m), self.spending).then_some(m)
     }
 }
 
@@ -355,7 +362,7 @@ fn v1_07_view_tag_byte() {
 // --- ERC-WWWW §2 to §9: the channel and its memos, from a key -----------------
 
 #[test]
-fn v5_01_payment_secrets() {
+fn v5_01_the_chain_and_its_payment_secrets() {
     let v = row(section_3(), "V5-01");
     let given = obj(v, "given");
     let expect = obj(v, "expect");
@@ -365,22 +372,47 @@ fn v5_01_payment_secrets() {
         s(obj(row(section_4(), "V5-12"), "expect"), "k_pairwise")
     );
     for c in str_array(given, "counters") {
-        let ss = payment_secret(&k, c.parse::<u128>().expect("decimal"));
+        let counter = c.parse::<u128>().expect("decimal");
+        let chain = Chain::from_key(&k, counter);
+        assert_eq!(
+            encode(chain.key()),
+            s(obj(expect, "chain_key_by_counter"), c)
+        );
+        let ss = payment_secret(&k, counter);
+        assert_eq!(*ss, *chain.secret_at(DS_PAYMENT, counter).unwrap());
         assert_eq!(encode(&*ss), s(obj(expect, "ss_by_counter"), c));
         assert_eq!(
             encode(&view_tag_of(&ss)),
             s(obj(expect, "view_tag_by_counter"), c)
         );
     }
+    // A chain key held at 2^64: the counter is 16 bytes on both the step and the secret.
+    let resume = obj(given, "resume");
+    let at = s(resume, "counter").parse::<u128>().expect("decimal");
+    assert_eq!(at, 1 << 64);
+    let mut held = Chain::resume(at, Zeroizing::new(b32(resume, "chain_key")));
+    let ss = held.secret_at(DS_PAYMENT, at).unwrap();
+    let want = obj(expect, "resume");
+    assert_eq!(encode(&*ss), s(want, "ss"));
+    assert_eq!(encode(&view_tag_of(&ss)), s(want, "view_tag"));
+    held.advance(at + 1);
+    assert_eq!(encode(held.key()), s(want, "next_chain_key"));
+
     let one = encode(&*payment_secret(&k, 1));
     let wrong = obj(v, "wrong");
     for key in [
+        "ss_from_k_pairwise",
+        "ss_is_chain_key",
         "counter_8_bytes",
         "counter_little_endian",
         "separator_appended",
     ] {
         assert_ne!(one, s(wrong, key));
     }
+    assert_eq!(
+        s(wrong, "ss_from_k_pairwise"),
+        encode(&*counter_secret(DS_PAYMENT, &k, 1))
+    );
 }
 
 #[test]
@@ -451,7 +483,8 @@ fn v5_03_v5_04_stealth_key_pair_and_address() {
         stealth_address: address(expect, "address"),
         shared_secret: Zeroizing::new(ss_1),
         counter: 1,
-        channel_key: Zeroizing::new([0; 32]),
+        channel_id: [0; 32],
+        channel_key: None,
     };
     assert_eq!(
         spend_key_bytes(&spend_key(&master, &m).unwrap()),
@@ -535,6 +568,50 @@ fn v5_07_the_window() {
             u64_field(m, "sent_at_counter")
         );
     }
+}
+
+#[test]
+fn v5_07a_a_channel_handed_over() {
+    let v = row(section_3(), "V5-07a");
+    let given = obj(v, "given");
+    assert_eq!(u64_field(given, "SCAN_LOOKAHEAD"), SCAN_LOOKAHEAD as u64);
+    let from = s(given, "from").parse::<u128>().expect("decimal");
+    let chain_key = Zeroizing::new(b32(given, "chain_key"));
+    let k = b32(obj(row(section_3(), "V5-01"), "given"), "k_pairwise");
+    assert_eq!(*chain_key, *Chain::from_key(&k, from).key());
+    let spending = point(&hx(given, "spending_pk"));
+    let id = channel_id(&k);
+    let mut book = ScannerChannels::default();
+    assert!(book.take_over(Handover {
+        channel_id: id,
+        from,
+        chain_key,
+        spending,
+    }));
+    let outcomes = str_array(obj(v, "expect"), "outcomes");
+    let memos = obj(given, "memos_in_order").as_array().unwrap();
+    assert_eq!(memos.len(), outcomes.len());
+    for (m, want) in memos.iter().zip(outcomes) {
+        let got = match book.match_memo(&memo(m)) {
+            Some(hit) => {
+                assert_eq!(hit.channel_id, id);
+                format!("match at counter {}", hit.counter)
+            }
+            None => "skip".to_owned(),
+        };
+        assert_eq!(
+            got,
+            want,
+            "memo sent at counter {}",
+            u64_field(m, "sent_at_counter")
+        );
+    }
+    // Read as a new channel's c_1, the chain key derives no memo of this channel.
+    let wrong = obj(v, "wrong");
+    assert_eq!(
+        s(wrong, "c_5_read_as_c_1"),
+        encode(&*counter_secret(DS_PAYMENT, &b32(given, "chain_key"), 1))
+    );
 }
 
 #[test]
@@ -716,7 +793,7 @@ fn v5_13_the_opening_is_erc8441s_announcement() {
     let spending = point(&hx(given, "spending_pk"));
     let m = scheme3::match_secrets(&ss_ec, &ss_pq, &op, &vpk, &ek, &spending).expect("ours");
     assert_eq!(
-        (m.counter, *m.shared_secret, *m.channel_key),
+        (m.counter, *m.shared_secret, *opening_key(&m)),
         (0, *ss_3, *k)
     );
 }
@@ -745,7 +822,7 @@ fn v5_14_the_address_decides_an_opening() {
         s(expect, "view_tag")
     );
     assert_eq!(encode(&m.stealth_address), s(expect, "address"));
-    assert_eq!(encode(&*m.channel_key), s(expect, "k_pairwise"));
+    assert_eq!(encode(opening_key(&m)), s(expect, "k_pairwise"));
     assert_eq!(book.iter().next().unwrap().highest_counter(), 0);
     let first = memo(obj(expect, "first_memo"));
     assert_eq!(book.match_memo(&first).unwrap().counter, 1);
@@ -775,7 +852,7 @@ fn v5_15_a_tag_mismatch_opens_nothing() {
     let mut corrected = op.clone();
     corrected.view_tag = derived;
     let m = r.admit(&mut book, &corrected).expect("positive control");
-    assert_eq!(encode(&*m.channel_key), s(expect, "k_pairwise_if_matched"));
+    assert_eq!(encode(opening_key(&m)), s(expect, "k_pairwise_if_matched"));
     assert_eq!((m.counter, book.len()), (0, 1));
 }
 
@@ -805,7 +882,7 @@ fn v5_16_a_replayed_opening_and_re_delivery() {
             let got = match item {
                 "opening" => match r.admit(&mut book, &op) {
                     Some(m) => {
-                        assert_eq!(encode(&*m.channel_key), s(expect, "k_pairwise"));
+                        assert_eq!(encode(opening_key(&m)), s(expect, "k_pairwise"));
                         format!("match at counter {}, channel opened", m.counter)
                     }
                     None if !book.is_empty() => "skip: the channel is already open".to_owned(),
@@ -938,7 +1015,7 @@ fn vb_02_the_blob_form() {
     let r = v5_14_recipient(&op);
     let m = r.matches(&a.opening_in(&vb_blob()).unwrap()).unwrap();
     assert_eq!(encode(&*m.shared_secret), s(expect, "ss_3"));
-    assert_eq!(encode(&*m.channel_key), s(expect, "k_pairwise"));
+    assert_eq!(encode(opening_key(&m)), s(expect, "k_pairwise"));
     let v14 = obj(row(section_4(), "V5-14"), "expect");
     assert_eq!(s(expect, "ss_3"), s(v14, "ss_3"));
     assert_eq!(s(expect, "k_pairwise"), s(v14, "k_pairwise"));
@@ -1040,7 +1117,7 @@ fn vb_04_the_scanner_with_and_without_the_blob() {
         s(expect, "view_tag")
     );
     assert_eq!(encode(&m.stealth_address), s(expect, "address"));
-    assert_eq!(encode(&*m.channel_key), s(expect, "k_pairwise"));
+    assert_eq!(encode(opening_key(&m)), s(expect, "k_pairwise"));
     let first = obj(expect, "first_memo");
     assert_eq!(
         book.match_memo(&memo(first)).unwrap().counter as u64,
@@ -1109,8 +1186,8 @@ fn vb_05_held_announcements_and_their_recovery() {
                     match held.deliver(&bytes, |op| r.matches(op)) {
                         None => "skip: authenticates against nothing held".to_owned(),
                         Some((h, m)) => {
-                            assert_eq!(encode(&*m.channel_key), k);
-                            if book.open(&m.channel_key, r.spending) {
+                            assert_eq!(encode(opening_key(&m)), k);
+                            if book.open(opening_key(&m), r.spending) {
                                 format!(
                                     "match at counter {}, channel opened, rescan from block {}",
                                     m.counter, h.block
@@ -1128,7 +1205,7 @@ fn vb_05_held_announcements_and_their_recovery() {
                     // since an earlier block rescans from there.
                     let (_, epk_ct, _) = calldata.to_bytes();
                     match held.deliver(&epk_ct, |op| r.matches(op)) {
-                        Some((h, m)) if book.open(&m.channel_key, r.spending) => {
+                        Some((h, m)) if book.open(opening_key(&m), r.spending) => {
                             assert!(h.block < u64_field(step, "block"));
                             format!(
                                 "match at counter {}, channel opened, rescan from block {}",
@@ -1152,7 +1229,7 @@ fn vb_05_held_announcements_and_their_recovery() {
                     found
                         .into_iter()
                         .map(|(h, m)| {
-                            assert!(book.open(&m.channel_key, r.spending));
+                            assert!(book.open(opening_key(&m), r.spending));
                             format!(
                                 "match at counter {}, channel opened, rescan from block {}",
                                 m.counter, h.block

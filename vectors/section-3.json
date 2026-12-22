@@ -2,34 +2,51 @@
   "section": "Section3",
   "vectors": {
     "V5-01": {
-      "claim": "ss_i = SHA256(\"pq-stealth/pairwise-payment/v1\" || k_pairwise || u128be(i)), the counter 16 bytes big-endian",
+      "claim": "c_0 = k_pairwise, c_i = SHA256(\"pq-stealth/pairwise-chain/v1\" || c_(i-1) || u128be(i)) and ss_i = SHA256(\"pq-stealth/pairwise-payment/v1\" || c_i || u128be(i)), the counter 16 bytes big-endian",
       "given": {
         "k_pairwise": "d8e180fff65cb2c76e9d0c63b542927e53623ed101b479c3d25f5a2e9e171de0",
         "k_pairwise_from": "V5-12",
         "counters": [
           "1",
           "2",
-          "18446744073709551616"
+          "3"
         ],
+        "resume": {
+          "counter": "18446744073709551616",
+          "chain_key": "5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c",
+          "chain_key_is": "a chain key held at counter 2^64, e.g. by a delegate. Any 32 bytes do"
+        },
         "counters_are": "decimal strings, because 2^64 is past the integers most JSON parsers read exactly"
       },
       "expect": {
+        "chain_key_by_counter": {
+          "1": "3ea54586e6246d72aa1f076a9a95487fcb5bed9e22cf8394dd96d4bcd1aeb49e",
+          "2": "5a66a840f7e0e9d146fa0b9f027def90a49d96011fb320c31c20489571c5a79f",
+          "3": "e34f539115f5644d822200bed4ae5491dadc20d5789799fa331c238984183a85"
+        },
         "ss_by_counter": {
-          "1": "2bd6df09e08c918174c6bc74c14efc3f617257a5e86b0a633cb877452b58d3dc",
-          "2": "7ee5e4993c9427ca2a7977dc503f295c827af2ccce67c7fde2670133546d1758",
-          "18446744073709551616": "05c7a61bd215fede00f8a28c6f368fdb773b6d18c2ea7ce514ce868ad203413e"
+          "1": "9c890fe7206ac60c0dc143a093f27bf8dcb1b449de12c100ef1d6790980d6dc7",
+          "2": "5b626066d0a05ece67b8629d097785635b47e675d48669a80f4015d4a531c2da",
+          "3": "31e5167d5b8b2044451400557a7fa9a3f494a6786b3f043a761b8eab927d5992"
         },
         "view_tag_by_counter": {
-          "1": "c8",
-          "2": "95",
-          "18446744073709551616": "88"
+          "1": "04",
+          "2": "41",
+          "3": "8a"
+        },
+        "resume": {
+          "ss": "c2c7dee08c566ac804afba3a1182383bfe26937d72361a36fbe94c98e3823eca",
+          "view_tag": "65",
+          "next_chain_key": "8c29ae298954862c47a8d375775eaff2a0347cdc995b82423f9be4f949cbdf74"
         }
       },
       "wrong": {
-        "counter_8_bytes": "75b38348e70311de2552a38e7554e70bbeedc67a0e27b22d4d5488c88d592f46",
-        "counter_little_endian": "885695ddea3365296fd8e9f0972d388f44df4d6634fdff034609047800074b68",
-        "separator_appended": "dad7550d57de690c7b6d692b853db6c02d3ea77ea4f82a1f38eba759921a1acc",
-        "note": "each for counter 1, and each a different payment secret: the counter is never published, so sender and scanner must encode it the same way or every memo is lost. Counter 2^64 does not fit in 8 bytes"
+        "ss_from_k_pairwise": "2bd6df09e08c918174c6bc74c14efc3f617257a5e86b0a633cb877452b58d3dc",
+        "ss_is_chain_key": "3ea54586e6246d72aa1f076a9a95487fcb5bed9e22cf8394dd96d4bcd1aeb49e",
+        "counter_8_bytes": "9105652156a0b39a8ccf97f57100025dedf7e7221b018baffccc567ff30ce454",
+        "counter_little_endian": "57b0977bc26303821b0d9f7442f1bc5985c3c5692c4f7724ddf16a4f6089e63d",
+        "separator_appended": "970b83b5c5fa7bfbd8a2659f7404f1c4032ca527b5d1b0113661d1e16d39a68f",
+        "note": "each for counter 1, and each a different payment secret. Taking ss_i from k_pairwise is the chain left out, so anyone holding the channel's state holds every earlier payment; using c_i itself as ss_i publishes, through the address, a value that derives every later chain key. The counter is never published, so sender and scanner must encode it the same way or every memo is lost. Counter 2^64 does not fit in 8 bytes"
       }
     },
     "V5-07": {
@@ -41,43 +58,43 @@
         "state": "V5-12's channel just opened: h = 0, and counter 0 counts as matched, since memos start at counter 1",
         "memos_in_order": [
           {
-            "stealthAddress": "69bb42e6a40f5dd3d8321e1e1fca531adb10cf5a",
-            "metadata": "b0",
+            "stealthAddress": "8b7dad6934180e70a0ef1b952c40f1f7c932658b",
+            "metadata": "99",
             "sent_at_counter": 21
           },
           {
-            "stealthAddress": "51612bd1f646226f7c37915e4e2509315cdbf8de",
-            "metadata": "91",
+            "stealthAddress": "59d4bcfb07b90835999b6baf6403bc09a257973d",
+            "metadata": "42",
             "sent_at_counter": 20
           },
           {
-            "stealthAddress": "d8da099cb0113f356e21b639892353e944d5173a",
-            "metadata": "c8",
+            "stealthAddress": "53e6ce27ee64c9b1083ba1f6d0ac0004b938e489",
+            "metadata": "04",
             "sent_at_counter": 1
           },
           {
-            "stealthAddress": "d8da099cb0113f356e21b639892353e944d5173a",
-            "metadata": "c8",
+            "stealthAddress": "53e6ce27ee64c9b1083ba1f6d0ac0004b938e489",
+            "metadata": "04",
             "sent_at_counter": 1
           },
           {
-            "stealthAddress": "69bb42e6a40f5dd3d8321e1e1fca531adb10cf5a",
-            "metadata": "b0",
+            "stealthAddress": "8b7dad6934180e70a0ef1b952c40f1f7c932658b",
+            "metadata": "99",
             "sent_at_counter": 21
           },
           {
-            "stealthAddress": "17d92b3385e44b8ebf24187e94d8118689e36b3d",
-            "metadata": "d1",
+            "stealthAddress": "19cdde7d172ced41c3452d5b1a40e6ab7f3933cd",
+            "metadata": "9b",
             "sent_at_counter": 41
           },
           {
-            "stealthAddress": "9965f37a01c871f620f27e55cd17969815d97c2d",
-            "metadata": "95",
+            "stealthAddress": "a784c055a57055856225feddbdca759348136d7f",
+            "metadata": "41",
             "sent_at_counter": 2
           },
           {
-            "stealthAddress": "e484bde1c0a03765c4b4b30d536124b512831ecc",
-            "metadata": "6d",
+            "stealthAddress": "c5c91e599427cd2a0b69443038634b21dd3c6863",
+            "metadata": "85",
             "sent_at_counter": 22
           }
         ]
@@ -106,6 +123,70 @@
       },
       "wrong": {
         "note": "trying only counters above h, which loses every memo included out of order; trying every counter below h, which makes the window unbounded; or matching a replayed memo again, which reports one payment twice"
+      }
+    },
+    "V5-07a": {
+      "claim": "a channel handed over at counter j, as (j, c_j, spending_pk), starts with h = j - 1 and every counter below j matched: it finds memos at j and above, and none below",
+      "given": {
+        "from": "5",
+        "chain_key": "762ef33e35f1e1dbbb50829f445d846b01e4c7038927c7c2eeb7f1162045f765",
+        "chain_key_is": "c_5 of V5-12's channel, as V5-01 walks it",
+        "spending_pk": "03baf7689c0a3558fb604589036a8d1e4b685d909f6e0e2c6018a14049ae64ec26",
+        "SCAN_LOOKAHEAD": 20,
+        "memos_in_order": [
+          {
+            "stealthAddress": "3d50f00d405217972b5e66d110395f5c5142f7cb",
+            "metadata": "6f",
+            "sent_at_counter": 4
+          },
+          {
+            "stealthAddress": "77cb421625c81cc5b47148cd77ea9e32b14c412e",
+            "metadata": "7f",
+            "sent_at_counter": 5
+          },
+          {
+            "stealthAddress": "e8ca99b33522c9be51241091cd92769f27a2dbfa",
+            "metadata": "8a",
+            "sent_at_counter": 3
+          },
+          {
+            "stealthAddress": "6e397040b0bf2928245a900b97f8a533f360a83d",
+            "metadata": "d4",
+            "sent_at_counter": 7
+          },
+          {
+            "stealthAddress": "8b7e1ee6291e55a209772bbc121e5a30c08007eb",
+            "metadata": "30",
+            "sent_at_counter": 6
+          },
+          {
+            "stealthAddress": "53e6ce27ee64c9b1083ba1f6d0ac0004b938e489",
+            "metadata": "04",
+            "sent_at_counter": 1
+          }
+        ]
+      },
+      "expect": {
+        "outcomes": [
+          "skip",
+          "match at counter 5",
+          "skip",
+          "match at counter 7",
+          "match at counter 6",
+          "skip"
+        ],
+        "why": [
+          "4 < 5, below the handover",
+          "the first counter handed over",
+          "3 < 5, below the handover",
+          "inside the window above h = 5",
+          "out of order, inside the band below h = 7",
+          "1 < 5, below the handover"
+        ]
+      },
+      "wrong": {
+        "c_5_read_as_c_1": "488086ecc03b14b97f9702c4a0251944b0dc81250d8a6a4e28328d07a097a560",
+        "note": "opening the handed-over channel as a new one, with h = 0 and the chain key read as c_1: the secret it derives at counter 1 is no memo's, and the channel's memos at 5 and above are past its window. Or handing over k_pairwise, which gives the delegate counters 1 to 4 as well"
       }
     }
   }

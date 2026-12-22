@@ -21,22 +21,22 @@
       "rows_present": 6
     },
     "section-2.json": {
-      "sha256": "9e3eb21393b70cb7cd6ac724d225fef5b4e0ca55079f87ff35d3db935c7c7268",
+      "sha256": "d14058541f2dcce8526431981ab77a6da8926ca6bf901306e0d2e507745f375c",
       "rows_in_plan": 6,
       "rows_present": 6
     },
     "section-3.json": {
-      "sha256": "d41ca44a7b671f659da15f801c6b49f5c1a984c848a7dd6b08aa3102a456e9fd",
-      "rows_in_plan": 2,
-      "rows_present": 2
+      "sha256": "da997f10878d5f7a552b00d4b3f057d776349086754aa20e9d4a73629b20e4b1",
+      "rows_in_plan": 3,
+      "rows_present": 3
     },
     "section-4.json": {
-      "sha256": "0fe5a1ffc9b617babe6fa964fcf4871fcda2b7402d33d9a5f6b12b99a51c8a91",
+      "sha256": "6c16b620f0d193b1834ae6f9f81e35926547375504e6ffb5b9b924f60e71dc98",
       "rows_in_plan": 11,
       "rows_present": 11
     },
     "section-5.json": {
-      "sha256": "3cbc2e08d73357108dc05422ee5992cee69618c4b416cd2fd06526c6c3c81b8a",
+      "sha256": "815c88b1c5e45a57dbf62663b5044c7b5f66b27427af9f18ece3c76f020bfd23",
       "rows_in_plan": 5,
       "rows_present": 5
     }

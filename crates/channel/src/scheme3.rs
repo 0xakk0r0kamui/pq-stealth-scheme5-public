@@ -19,7 +19,7 @@
 //!           ss_3        <- hybrid_combine("pq-stealth/hybrid-payment/v1", ...)  ERC-8441's
 //!           k_pairwise  <- hybrid_combine("pq-stealth/pairwise/v1", ...)        the channel option
 //!           announce(3, address(ss_3), epk || ct, view_tag(ss_3)); memos from counter 1
-//! scanner : ss_3 as ERC-8441; view tag, then address; on a match, open k_pairwise
+//! scanner : ss_3 as ERC-8441; view tag, then address; on a match, open the channel of k_pairwise
 //! ```
 
 use pqsa_core::{Bytes32, Error, VIEW_TAG_BYTES, reject_if_spending_key_is_delegated};
@@ -28,6 +28,7 @@ use pqsa_kem::{Kem, MlKem1024};
 use sha3::{Digest, Sha3_256};
 use zeroize::Zeroizing;
 
+use crate::pairwise::channel_id;
 use crate::sap::{Master, Match, ScannerChannels, SenderChannel, stealth_address_of, view_tag_of};
 
 /// ERC-8441's `schemeId`.
@@ -546,7 +547,8 @@ fn finish_open(
 /// to a scanner that missed it, and opens the channel there.
 pub fn admit(book: &mut ScannerChannels, scanner: &Scanner, opening: &Opening) -> Option<Match> {
     let m = authenticate(scanner, opening)?;
-    book.open(&m.channel_key, scanner.spending).then_some(m)
+    book.open(m.channel_key.as_deref()?, scanner.spending)
+        .then_some(m)
 }
 
 /// §6 without the book: match ERC-8441's payment and, on a match, derive its channel key.
@@ -592,7 +594,8 @@ pub(crate) fn match_secrets(
         stealth_address,
         shared_secret: ss_3,
         counter: 0,
-        channel_key,
+        channel_id: channel_id(&channel_key),
+        channel_key: Some(channel_key),
     })
 }
 
