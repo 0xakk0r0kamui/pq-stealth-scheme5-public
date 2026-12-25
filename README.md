@@ -27,6 +27,8 @@ Only the announcement layer is post-quantum: spending stays on ordinary secp256k
 
 A classical announcement of 34 B with no zero byte costs 28,313 gas, so an opening costs 3.11x that, 1.03x in the blob form before its blob gas, and a memo 0.95x. On the other hand, both sides keep a chain key and a counter per channel, and a chain key that leaks gives every later memo on its channel until a new channel replaces it.
 
+The blob-form figure above measures an announcement with a placeholder versioned hash; no blob is sent.
+
 ## Channels
 
 A channel runs one way: two parties who pay each other use one channel each way, with independent keys.
@@ -65,7 +67,7 @@ All three are drafts: none has an ERC number or a `discussions-to` thread yet, a
 | `crates/kem` | ML-KEM-1024, over `ml-kem`, checked against NIST's ACVP cases |
 | `crates/channel` | `pairwise` and `sap` (ERC-WWWW): the hash chain, the payment secret, the sender's counter, the scanner's window, role tags, memos, the sender's and scanner's channels, handover, persistence and the spend key, from any 32-byte key; `scheme3` (ERC-KKKK Sections 2 to 6): the options entry, ERC-8441's keys, combiner, payment and match, and the channel key; `blob` (ERC-BBBB Sections 2 to 7): the layout, the blob form, and held announcements and their recovery |
 | `vectors/` | the fixtures, each row saying what it pins and which wrong output it catches |
-| `harness/` | the gas harnesses: real transactions against the pinned contracts, with their receipts |
+| `harness/` | gas and receiver scanning benchmarks, with measured snapshots and checks against the pinned contracts |
 | `tools/` | fixture generation, size derivation, and offline checks of the receipts and documents |
 | `contracts/` | a readable source for the ERC-5564 announcer; the harness pins the deployed runtime bytes |
 
@@ -91,6 +93,11 @@ Gas, against a local Anvil node (see `harness/README.md`):
 ```bash
 python3 harness/bench.py all --check
 ```
+
+The [channel reuse benchmarks](harness/channel-reuse/README.md) add two checks beyond those gas figures:
+real blob publication with commitment and proof checks and recovery of the announced ciphertext,
+and receiver CPU and heap measurements for per-channel tag lookup and a global address index.
+The scanner results include index construction costs, which can outweigh the saving during a short scan.
 
 ## Compatibility with schemeId 3
 

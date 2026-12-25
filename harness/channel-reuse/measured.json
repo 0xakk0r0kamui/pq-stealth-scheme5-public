@@ -1,0 +1,239 @@
+{
+  "schema_version": 1,
+  "benchmark": "channel-reuse",
+  "protocol_baseline": "414a886c4a8adee36d067304a3e41062d00aa287",
+  "environment": {
+    "scanner": {
+      "cpu": "Intel(R) Xeon(R) CPU E5-2696 v4 @ 2.20GHz",
+      "rustc": "rustc 1.94.1 (e408947bf 2026-03-25)",
+      "compiler_profile": "release"
+    },
+    "blob_tools": {
+      "anvil": "anvil Version: 1.6.0-nightly\nCommit SHA: b636f2105841043887198ab5e3a5c8d369ec9a09\nBuild Timestamp: 2026-04-06T06:31:19.954148899Z (1775457079)\nBuild Profile: dist",
+      "cast": "cast Version: 1.6.0-nightly\nCommit SHA: b636f2105841043887198ab5e3a5c8d369ec9a09\nBuild Timestamp: 2026-04-06T06:31:19.954148899Z (1775457079)\nBuild Profile: dist"
+    },
+    "chain_id": 31337
+  },
+  "scanner": {
+    "workload": {
+      "relationships": 128,
+      "matching_payments": 64,
+      "unrelated_openings": 32,
+      "unrelated_memos": 32,
+      "trial_seeds": [
+        0,
+        1,
+        2
+      ],
+      "channel_keys_preestablished": true
+    },
+    "trials": [
+      {
+        "scanner": "fresh",
+        "seed": 0,
+        "setup_ns": 84,
+        "scan_ns": 33888543,
+        "events": 128,
+        "matched": 64,
+        "kem_decapsulations": 96
+      },
+      {
+        "scanner": "reference",
+        "seed": 0,
+        "setup_ns": 5893668,
+        "scan_ns": 117352717,
+        "events": 128,
+        "matched": 64,
+        "kem_decapsulations": 32
+      },
+      {
+        "scanner": "indexed",
+        "seed": 0,
+        "setup_ns": 330453312,
+        "scan_ns": 17346435,
+        "events": 128,
+        "matched": 64,
+        "kem_decapsulations": 32
+      },
+      {
+        "scanner": "reference",
+        "seed": 1,
+        "setup_ns": 6109523,
+        "scan_ns": 105914251,
+        "events": 128,
+        "matched": 64,
+        "kem_decapsulations": 32
+      },
+      {
+        "scanner": "indexed",
+        "seed": 1,
+        "setup_ns": 321754583,
+        "scan_ns": 18358405,
+        "events": 128,
+        "matched": 64,
+        "kem_decapsulations": 32
+      },
+      {
+        "scanner": "fresh",
+        "seed": 1,
+        "setup_ns": 71,
+        "scan_ns": 35279917,
+        "events": 128,
+        "matched": 64,
+        "kem_decapsulations": 96
+      },
+      {
+        "scanner": "indexed",
+        "seed": 2,
+        "setup_ns": 329857865,
+        "scan_ns": 15799944,
+        "events": 128,
+        "matched": 64,
+        "kem_decapsulations": 32
+      },
+      {
+        "scanner": "fresh",
+        "seed": 2,
+        "setup_ns": 65,
+        "scan_ns": 33471120,
+        "events": 128,
+        "matched": 64,
+        "kem_decapsulations": 96
+      },
+      {
+        "scanner": "reference",
+        "seed": 2,
+        "setup_ns": 5943071,
+        "scan_ns": 108216536,
+        "events": 128,
+        "matched": 64,
+        "kem_decapsulations": 32
+      }
+    ],
+    "memory_trial_seed": 0,
+    "summary": [
+      {
+        "scanner": "fresh",
+        "setup_median_ns": 71,
+        "scan_median_ns": 33888543,
+        "scanner_live_heap_bytes": 0,
+        "scanner_peak_heap_bytes": 0,
+        "encoded_record_bytes": 0,
+        "lookup_heap_bytes": 0
+      },
+      {
+        "scanner": "reference",
+        "setup_median_ns": 5943071,
+        "scan_median_ns": 108216536,
+        "scanner_live_heap_bytes": 358048,
+        "scanner_peak_heap_bytes": 363808,
+        "encoded_record_bytes": 15488,
+        "lookup_heap_bytes": null
+      },
+      {
+        "scanner": "indexed",
+        "setup_median_ns": 329857865,
+        "scan_median_ns": 17346435,
+        "scanner_live_heap_bytes": 1127872,
+        "scanner_peak_heap_bytes": 1129056,
+        "encoded_record_bytes": 15488,
+        "lookup_heap_bytes": 1058368
+      }
+    ]
+  },
+  "results": [
+    {
+      "name": "opening",
+      "scheme_id": 3,
+      "forks": [
+        "prague",
+        "bpo2"
+      ],
+      "transaction": {
+        "gas_used": 88170,
+        "calldata_bytes": 1860,
+        "zero_bytes": 241
+      },
+      "blob_gas": 0
+    },
+    {
+      "name": "blob",
+      "scheme_id": 3,
+      "forks": [
+        "prague",
+        "bpo2"
+      ],
+      "transaction": {
+        "gas_used": 29181,
+        "calldata_bytes": 324,
+        "zero_bytes": 228
+      },
+      "blob_gas": 131072
+    },
+    {
+      "name": "memo",
+      "scheme_id": 5,
+      "forks": [
+        "prague",
+        "bpo2"
+      ],
+      "transaction": {
+        "gas_used": 26961,
+        "calldata_bytes": 228,
+        "zero_bytes": 199
+      },
+      "blob_gas": 0
+    }
+  ],
+  "blob_fixture": {
+    "fixture_sha256": "4e39c44821880d06b9e62b05d76c18a1c96a0d7129d737381733f4ca7260b24e",
+    "ciphertext_index": 1,
+    "ciphertext_bytes": 1568,
+    "verified_cell_proofs": 128,
+    "commitment": "0x874a1b5a1c93a386f40173fe6f7cb76b17af8041eec2a3f4fc24cde0beb4561ef65a9c2812099311223b5f26e589ac4d",
+    "proof": "0xaa87af425b2b0ae72a03337e75d5eb43f1509e32c7611a241826b719d88963dd99610321909835ec4f4c66535c6a36f5",
+    "versioned_hash": "0x01c187d6c36b3adf486f0ccffc9cc0cee27c141c61488c9fa326c2befdcb65f8"
+  },
+  "source_sha256": {
+    "Cargo.lock": "f11c5b193ca925c0640bb29877d80986596536b032dc41db403e6f6064b3c161",
+    "crates/channel/Cargo.toml": "e7acd9c1625a99079c0d1704942e2fcf4c8e8a9b45c1a9001f88da1f875e21c4",
+    "crates/channel/examples/emit_channel_json.rs": "cd64df3e15f0ef9ebdadedfc3745bc1d556cffe903a4f620cd8a0ba438c86403",
+    "crates/channel/src/blob.rs": "bfbaf0cce5888748e9d9cabe5edbcd481de356341cf371f4ab6f82e46ef1241d",
+    "crates/channel/src/lib.rs": "a891d1bf38bd782a86699a212b9ad4010ade50b08710b8b7a5a0d5c04aa5ef39",
+    "crates/channel/src/pairwise.rs": "7da5ffb85eafc249ad339025c28c13527c31d09b94b9a6b632e27fd6cfa082f8",
+    "crates/channel/src/sap.rs": "963bf7f6643324fefbba61488970e5138357c64d720949dda21b90ad16fd26f8",
+    "crates/channel/src/scheme3.rs": "3ed133e594ff7af38344c0845aa27ec0ecdeff412d893d01a27ca55f2df60860",
+    "crates/channel/src/spec_vectors.rs": "944a5cfa21accda42a06598778b4d2e1f10a5a9c060eac9e423bf33be0ea4a0c",
+    "crates/channel/src/tests.rs": "13a672a73d43497e6e72e8dcc3a606c1d0ea8cda458347cd2181e6cec66baf40",
+    "crates/core/Cargo.toml": "fbbddf92f5c882c4d1cacb9eec793b1dc07be1cdc313c50c5324cd700c6f0621",
+    "crates/core/src/lib.rs": "263669ca35fd5a9ec0c9245b0935d0bb62fd7bee4ffe5fb7f32a30927e5e0bf6",
+    "crates/ec/Cargo.toml": "7a67a35c7f1ccb0bbdba0e17c9b824fdf98d0d084026fda6c775b2bdf4dc40b8",
+    "crates/ec/src/lib.rs": "5512d4875738a56b4dc27ec5cc8a7bbcd57ac5ddc725a825c212eec5ae08d642",
+    "crates/kem/Cargo.toml": "8a92ee01cdebe543f787757c0617c7f4fd7fc191b48b06a32a05a90a36a57435",
+    "crates/kem/src/acvp.rs": "cc9fb3c442f7813e1719e8f10e42f90650c930e26c25b220fd4f9af6ff4b7d37",
+    "crates/kem/src/lib.rs": "0febe77897b1658adbb077eb06b90ff340e5f03f2ac9bd09bdd8076ffbfe5b16",
+    "harness/__init__.py": "b42dbae0b2fd7c14683125af8e8abfaa6352e99238b0fda59703f28aa3403d88",
+    "harness/bench.py": "a23f995e1211e58f89a1cddd3a55fb122a96e2b670be4861ededc0aadf073239",
+    "harness/channel-reuse/Cargo.lock": "0aa27b87b427a3a81a5426c5f7d6d2e048a473073a42d36e327c015cc04d3df8",
+    "harness/channel-reuse/Cargo.toml": "2da38d24d0a4875c76bfbc013a5c10d6a61fbf29e6631c7f9b2408f6e64de242",
+    "harness/channel-reuse/bench.py": "29586600ead4adbecfbc2b97f135a4e576671f6656bcb0c0e590a285f09598f0",
+    "harness/channel-reuse/blob/Cargo.lock": "e9e4440911c05746fce334a8f60ed37d78f486186c834aaa67eb9e01f75d154d",
+    "harness/channel-reuse/blob/Cargo.toml": "1916e5a4ee6f881c76ca4459262a2a38a724e830df0b245fb2a25108c1ab7a93",
+    "harness/channel-reuse/blob/src/main.rs": "1e8e9ec8e8219432cf164854eca1775335b563dd811e30f52def3dc80b3f991c",
+    "harness/channel-reuse/measure_blob.py": "47a8fcf55825886c6de221d1b22091cbdf36540715e1dfd053ac4989a1b57cb2",
+    "harness/channel-reuse/src/bench/fixture.rs": "a4a437207c58d312fcc2d5df4e73da1e6e5527858811b790cb1ad3a32a6d5ddb",
+    "harness/channel-reuse/src/bench.rs": "acb554f530a677e999c7ca49a187ab7d2f4d6a2892e8005399eee285d8ccf077",
+    "harness/channel-reuse/src/crypto.rs": "de65265142e16564de892410a83e61099c9622bd86f38423e8bc300bd2aef56b",
+    "harness/channel-reuse/src/indexed.rs": "417fb2727eff80ea3dc37cb3ed96881df015d058ecc993d52d6251033a7a335c",
+    "harness/channel-reuse/src/lib.rs": "4efac0f72d458bcdfe088869f010f95550e94fe2b9049efcfb877b2caac6affb",
+    "harness/channel-reuse/src/main.rs": "ea545cea4ed4ea28d92dc55d54ef948ae5e74872c38537ccb88111183724468c",
+    "harness/channel-reuse/src/memory.rs": "3dc84f281b659f7cf574c5c893570aa84210c9caa4dfb75c74556a68ec37cda1",
+    "harness/channel-reuse/src/scanner.rs": "bbed075f97cf47c19a32bf02051e16f6aa583ab1612211de0e37fa47196160a5",
+    "harness/eip7623.py": "fd02556d9e0a203ee4beda11b52a4447afa4e413172a66a663d46a4ff26fb4e6",
+    "harness/erc5564.py": "7623d30e4dd2309268c9898f39e8116625b5915e3f01c6c37dba0a52dbd2a099",
+    "harness/evm.py": "af2a27ac9a8193f9d683b04c3ab5078d3162a0537814d3b040bf7476cecec2d4",
+    "harness/fixture.py": "a22f9b10c1adacb8d4422ae23da33c1ec73cb3f9b96c0ac53f007d0b2b68c04f",
+    "harness/runner.py": "9776ae3da49bf751a5e9e6d34515a6dff8588a12365cb5abae50e270b52830f3",
+    "tools/derive_sizes.py": "e7a9a6d3490230cc3c9324bdc25956dd78b279d7f78d85d89a435fb547ef0b14"
+  }
+}

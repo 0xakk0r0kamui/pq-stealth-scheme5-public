@@ -368,7 +368,7 @@ which FIPS 203 says should not be made available to applications other than for 
 
 ### Cost
 
-These are Prague figures:
+The announcement and registration tables below give Prague figures:
 the `gasUsed` of transactions executed under the Prague hardfork rules.
 The ERC-5564 announcer and the ERC-6538 registry run their canonical deployed runtime bytecode at their mainnet addresses,
 `0x55649E01B5Df198D18D95b5cc5051630cfD45564` and `0x6538E6bf4B0eBd30A8Ea093027Ac2422ce5d6538`.
@@ -393,11 +393,17 @@ The blob form's receipts are above their floors and pay the standard rate.
 The ratios therefore compare two pricing rules, and any calldata repricing will move them.
 
 The blob form's announcement gas falls by about two thirds, and leaves the calldata floor.
+A separate local Anvil test publishes one ciphertext in a real blob transaction with the announcement.
+The transaction used 29181 execution gas and 131072 blob gas on local Prague and BPO2 (Blob Parameter Only 2) nodes.
+That sample uses a real versioned hash and index 1, so its calldata differs from the placeholder-hash rows above.
+The measurements are recorded in `harness/channel-reuse/measured.json`.
+
 The blob is paid for separately, in blob gas:
-<!-- gas-external: EIP-4844 GAS_PER_BLOB, priced by the blob fee market and not measured here -->
+<!-- gas-external: EIP-4844 GAS_PER_BLOB, priced by the blob fee market -->
 EIP-4844 charges 131072 blob gas per blob at the blob base fee, which moves with demand for blobs,
-so a payment pays 1/80 of that when 80 ciphertexts share a blob, and all of it when it is alone.
-This repository does not measure it.
+so a publisher can amortize that charge across 80 ciphertexts when it fills a blob.
+The measured transaction carries one ciphertext and pays the full charge.
+These runs do not estimate batching efficiency or mainnet blob prices.
 
 **Registration**, a first-time `registerKeys` call with a fresh registrant:
 
@@ -448,8 +454,10 @@ and VB-05 checks that a payment resolved late opens its channel then, scanned fr
 also when the calldata form resolves it.
 A scanner without that option checks the rest of each row.
 
-The versioned hash is a placeholder.
-Computing a KZG commitment needs EIP-4844's trusted setup, which neither the generator nor the reference carries.
+The versioned hashes in these vectors are placeholders; generating the vectors does not require a KZG setup.
+The transaction harness separately computes real commitments and verifies blob or cell proofs with c-kzg 2.1.8.
+It checks that the announced hash and index reconstruct the original opening's `epk || ct` from the returned blob.
+The reference check is also tested with wrong indices against an unchanged blob.
 
 ```
 VB-02  an ERC-8441 payment, its ct in VB-01's blob at field element 7

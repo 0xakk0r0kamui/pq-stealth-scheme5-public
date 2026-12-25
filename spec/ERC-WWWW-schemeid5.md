@@ -568,6 +568,29 @@ which links addresses (Security Considerations).
 The cost of establishing the key depends on the key source.
 Under ERC-KKKK it is an ordinary ERC-8441 payment, once per channel.
 
+**Receiver scanning.** The accompanying benchmark compares fresh ERC-8441 payments
+with Section 5's per-channel tag lookup and global address lookup.
+Its synthetic workload contains 64 matching payments and 64 unrelated announcements,
+half ERC-8441 openings and half memos.
+The channel scanners start with 128 established channels; 64 receive one memo each and 64 receive none.
+Fresh payments perform 96 decapsulations; the channel scanners perform 32, for the unrelated openings.
+Channel establishment and confirmation are excluded.
+
+The CPU figures below are medians of three trials on one Intel Xeon E5-2696 v4 core,
+using rustc 1.94.1 in release mode. Heap is measured separately and excludes recipient keys and fixtures.
+`harness/channel-reuse/measured.json` records the measurements and source hashes.
+
+| Scanner | Setup (ms) | Scan (ms) | Live scanner heap (B) |
+|---|---:|---:|---:|
+| Fresh ERC-8441 payments | <0.001 | 33.889 | 0 |
+| Per-channel tag lookup | 5.943 | 108.217 | 358048 |
+| Global address lookup | 329.858 | 17.346 | 1127872 |
+
+In this workload, the tag scanner takes longer despite fewer decapsulations because it checks each live channel for an unrelated memo.
+Precomputing addresses reduces scan time, but increases setup time and heap use.
+Both channel scanners serialize to 15488 bytes; their lookup caches are outside that record.
+The smaller memo therefore removes repeated decapsulation without removing the cost of keeping channels live.
+
 ## Backwards Compatibility
 
 This ERC needs no consensus change, no new opcode and no new contract.

@@ -1,0 +1,26 @@
+[package]
+name = "channel-reuse"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[features]
+allocation-audit = []
+
+[dependencies]
+pqsa-core = { path = "../../crates/core" }
+pqsa-ec = { path = "../../crates/ec" }
+pqsa-kem = { path = "../../crates/kem" }
+pqsa-channel = { path = "../../crates/channel" }
+ml-kem = { version = "=0.3.2", default-features = false, features = ["alloc", "zeroize"] }
+zeroize = { version = "1.9", features = ["alloc"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+debug = 1
+
+[lints.clippy]
+all = "warn"
